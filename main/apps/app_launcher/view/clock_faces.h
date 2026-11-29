@@ -17,15 +17,13 @@ namespace view {
 /**
  * @brief Left-screen full-circle (466x466) Echo-inspired clock face carousel.
  *
- * Supports vertical snap-scrolling between 4 curated full-bleed watch faces:
- *   0: Echo Time       — Iconic full-screen blush dial + bold 12/3/6/9 + dual-tone capsule hands + cyan second needle
- *   1: Echo Halo       — Full-bleed 60-point luminous perimeter second ring + digital HH:MM + atmosphere dock
- *   2: Echo Spot       — Full-bleed solar horizon & second arcs + dual-tone split numerals + atmosphere dome
- *   3: Bauhaus Atelier — Full-bleed 60-index horological dial + 9H weather/wind/AQI plate + 3H day-date window
+ * Supports vertical snap-scrolling between 2 curated full-bleed watch faces:
+ *   0: Echo Time — Iconic full-screen blush dial + bold 12/3/6/9 + dual-tone capsule hands + cyan second needle
+ *   1: Echo Halo — Full-bleed 60-point luminous perimeter second ring + digital HH:MM + atmosphere dock
  */
 class ClockFacesView {
 public:
-    static constexpr int kFaceCount = 4;
+    static constexpr int kFaceCount = 2;
 
     explicit ClockFacesView(lv_obj_t* parent);
     ~ClockFacesView();
@@ -95,10 +93,13 @@ private:
         std::array<std::array<lv_point_precise_t, 2>, 60> tick_pts{};
         lv_obj_t* sec_halo   = nullptr;
         lv_obj_t* sec_dot    = nullptr;
-        lv_obj_t* date_label = nullptr;
-        lv_obj_t* rule_bar   = nullptr;
-        lv_obj_t* time_label = nullptr;
-        lv_obj_t* dock       = nullptr;
+        lv_obj_t* date_label  = nullptr;
+        lv_obj_t* rule_bar    = nullptr;
+        lv_obj_t* time_row    = nullptr;
+        lv_obj_t* hour_label  = nullptr;
+        lv_obj_t* colon_label = nullptr;
+        lv_obj_t* min_label   = nullptr;
+        lv_obj_t* dock        = nullptr;
         lv_obj_t* div1       = nullptr;
         lv_obj_t* div2       = nullptr;
         WeatherIconObjs w_icon;
@@ -109,64 +110,8 @@ private:
         lv_obj_t* aqi_label  = nullptr;
     };
 
-    // Face 2: Echo Spot Horizon
-    struct EchoSpotFace {
-        lv_obj_t* page          = nullptr;
-        lv_obj_t* sky_arc       = nullptr;
-        lv_obj_t* dome          = nullptr;
-        WeatherIconObjs w_icon;
-        lv_obj_t* cond_temp_lbl = nullptr;
-        WindIconObjs wind_icon;
-        lv_obj_t* wind_lbl      = nullptr;
-        lv_obj_t* meta_sep_dot  = nullptr;
-        lv_obj_t* aqi_dot       = nullptr;
-        lv_obj_t* aqi_lbl       = nullptr;
-        lv_obj_t* hour_lbl      = nullptr;
-        lv_obj_t* colon_top     = nullptr;
-        lv_obj_t* colon_bot     = nullptr;
-        lv_obj_t* min_lbl       = nullptr;
-        lv_obj_t* date_lbl      = nullptr;
-        lv_obj_t* sec_arc       = nullptr;
-    };
-
-    // Face 3: Bauhaus Atelier
-    struct BauhausFace {
-        lv_obj_t* page       = nullptr;
-        lv_obj_t* outer_ring = nullptr;
-        std::array<lv_obj_t*, 60> ticks{};
-        std::array<std::array<lv_point_precise_t, 2>, 60> tick_pts{};
-        lv_obj_t* num_12     = nullptr;
-        lv_obj_t* brand_lbl  = nullptr;
-        lv_obj_t* sub_lbl    = nullptr;
-        lv_obj_t* num_6      = nullptr;
-        lv_obj_t* atmo_plate = nullptr;
-        WeatherIconObjs w_icon;
-        lv_obj_t* temp_lbl   = nullptr;
-        lv_obj_t* wind_lbl   = nullptr;
-        lv_obj_t* aqi_dot    = nullptr;
-        lv_obj_t* aqi_lbl    = nullptr;
-        lv_obj_t* date_win   = nullptr;
-        lv_obj_t* wday_lbl   = nullptr;
-        lv_obj_t* date_div   = nullptr;
-        lv_obj_t* mday_lbl   = nullptr;
-        lv_obj_t* hour_hand  = nullptr;
-        lv_obj_t* hour_lume  = nullptr;
-        lv_obj_t* min_hand   = nullptr;
-        lv_obj_t* min_lume   = nullptr;
-        lv_obj_t* sec_hand   = nullptr;
-        lv_obj_t* cap_outer  = nullptr;
-        lv_obj_t* cap_inner  = nullptr;
-        lv_point_precise_t hour_pts[2]{};
-        lv_point_precise_t hour_lume_pts[2]{};
-        lv_point_precise_t min_pts[2]{};
-        lv_point_precise_t min_lume_pts[2]{};
-        lv_point_precise_t sec_pts[2]{};
-    };
-
     void init_echo_time();
     void init_echo_halo();
-    void init_echo_spot();
-    void init_bauhaus();
     void init_indicators();
 
     static WeatherIconObjs create_weather_icon(lv_obj_t* parent, int scale_pct = 100);
@@ -176,8 +121,6 @@ private:
 
     void update_echo_time(const TimeHms& t);
     void update_echo_halo(const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w, bool force);
-    void update_echo_spot(const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w, bool force);
-    void update_bauhaus(const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w, bool force);
     void update_single_face(int idx, const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w,
                             bool refresh_meta);
     void flush_dirty_faces_for_scroll();
@@ -192,8 +135,6 @@ private:
 
     EchoTimeFace _echo;
     EchoHaloFace _halo;
-    EchoSpotFace _spot;
-    BauhausFace _bauhaus;
 
     int _active_face            = 0;
     uint32_t _last_interact_ms  = 0;

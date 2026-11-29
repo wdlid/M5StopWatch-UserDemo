@@ -18,7 +18,6 @@ constexpr float kPi     = 3.14159265358979323846f;
 constexpr float kCenter = 233.0f;
 
 constexpr const char* kWeekShort[7]   = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-constexpr const char* kWeekLong[7]    = {"SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
 constexpr const char* kMonthShort[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
                                          "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
 
@@ -157,8 +156,6 @@ ClockFacesView::ClockFacesView(lv_obj_t* parent)
 
     init_echo_time();
     init_echo_halo();
-    init_echo_spot();
-    init_bauhaus();
     init_indicators();
 
     applyTheme();
@@ -526,12 +523,27 @@ void ClockFacesView::init_echo_halo()
     lv_obj_set_style_bg_opa(_halo.rule_bar, LV_OPA_COVER, 0);
     lv_obj_align(_halo.rule_bar, LV_ALIGN_CENTER, 0, -92);
 
-    // Center hero digital clock (clean HH:MM without redundant numeric seconds)
-    _halo.time_label = lv_label_create(_halo.page);
-    make_passive(_halo.time_label);
-    lv_obj_set_style_text_font(_halo.time_label, &CommissionerMedium108, 0);
-    lv_label_set_text(_halo.time_label, "00:00");
-    lv_obj_align(_halo.time_label, LV_ALIGN_CENTER, 0, -4);
+    // Center hero dual-tone digital clock (clean HH:MM without redundant numeric seconds)
+    _halo.time_row = make_plain_box(_halo.page, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(_halo.time_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(_halo.time_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(_halo.time_row, 0, 0);
+    lv_obj_align(_halo.time_row, LV_ALIGN_CENTER, 0, -4);
+
+    _halo.hour_label = lv_label_create(_halo.time_row);
+    make_passive(_halo.hour_label);
+    lv_obj_set_style_text_font(_halo.hour_label, &CommissionerMedium108, 0);
+    lv_label_set_text(_halo.hour_label, "00");
+
+    _halo.colon_label = lv_label_create(_halo.time_row);
+    make_passive(_halo.colon_label);
+    lv_obj_set_style_text_font(_halo.colon_label, &CommissionerMedium108, 0);
+    lv_label_set_text(_halo.colon_label, ":");
+
+    _halo.min_label = lv_label_create(_halo.time_row);
+    make_passive(_halo.min_label);
+    lv_obj_set_style_text_font(_halo.min_label, &CommissionerMedium108, 0);
+    lv_label_set_text(_halo.min_label, "00");
 
     // Bottom 3-zone Atmosphere Dock (Weather · Wind · AQI)
     _halo.dock = make_plain_box(_halo.page, 286, 44);
@@ -592,276 +604,13 @@ void ClockFacesView::init_echo_halo()
 }
 
 /* -------------------------------------------------------------------------- */
-/*              Face 2: Echo Spot Horizon (Full-Screen Perimeter)             */
-/* -------------------------------------------------------------------------- */
-
-void ClockFacesView::init_echo_spot()
-{
-    _spot.page = make_plain_box(_scroller, 466, 466);
-    lv_obj_set_pos(_spot.page, 0, 932);
-    lv_obj_set_style_bg_opa(_spot.page, LV_OPA_COVER, 0);
-
-    // Clip upper horizon arc (204..336 deg -> y in 2..146) so LVGL skips arc rendering on lower 314 rows
-    lv_obj_t* sky_clip = make_plain_box(_spot.page, 466, 152);
-    lv_obj_set_pos(sky_clip, 0, 0);
-
-    _spot.sky_arc = lv_arc_create(sky_clip);
-    make_passive(_spot.sky_arc);
-    lv_obj_set_size(_spot.sky_arc, 462, 462);
-    lv_obj_set_pos(_spot.sky_arc, 2, 2);
-    lv_arc_set_bg_angles(_spot.sky_arc, 204, 336);
-    lv_arc_set_range(_spot.sky_arc, 0, 1440);
-    lv_arc_set_value(_spot.sky_arc, 720);
-    lv_obj_set_style_arc_width(_spot.sky_arc, 6, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(_spot.sky_arc, 6, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(_spot.sky_arc, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(_spot.sky_arc, true, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(_spot.sky_arc, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(_spot.sky_arc, 0, LV_PART_KNOB);
-
-    // Sculptural upper sky dome capsule concentric inside full-screen sky_arc
-    _spot.dome = make_plain_box(_spot.page, 260, 90);
-    lv_obj_set_style_radius(_spot.dome, 45, 0);
-    lv_obj_set_style_bg_opa(_spot.dome, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(_spot.dome, 1, 0);
-    lv_obj_align(_spot.dome, LV_ALIGN_TOP_MID, 0, 38);
-
-    // Dome Row 1: Weather icon + Condition & Temperature
-    lv_obj_t* row1 = make_plain_box(_spot.dome, 232, 32);
-    lv_obj_align(row1, LV_ALIGN_TOP_MID, 0, 14);
-    lv_obj_set_flex_flow(row1, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row1, 7, 0);
-
-    _spot.w_icon        = create_weather_icon(row1);
-    _spot.cond_temp_lbl = lv_label_create(row1);
-    make_passive(_spot.cond_temp_lbl);
-    lv_obj_set_style_text_font(_spot.cond_temp_lbl, &lv_font_montserrat_18, 0);
-    lv_label_set_text(_spot.cond_temp_lbl, "Clear  --\xC2\xB0" "C");
-
-    // Dome Row 2: Wind + AQI
-    lv_obj_t* row2 = make_plain_box(_spot.dome, 232, 26);
-    lv_obj_align(row2, LV_ALIGN_BOTTOM_MID, 0, -13);
-    lv_obj_set_flex_flow(row2, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row2, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row2, 5, 0);
-
-    _spot.wind_icon = create_wind_icon(row2);
-    _spot.wind_lbl  = lv_label_create(row2);
-    make_passive(_spot.wind_lbl);
-    lv_obj_set_style_text_font(_spot.wind_lbl, &MontserratSemiBold16, 0);
-    lv_label_set_text(_spot.wind_lbl, "Wind --");
-
-    _spot.meta_sep_dot = make_plain_box(row2, 3, 3);
-    lv_obj_set_style_radius(_spot.meta_sep_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_spot.meta_sep_dot, LV_OPA_COVER, 0);
-
-    _spot.aqi_dot = make_plain_box(row2, 7, 7);
-    lv_obj_set_style_radius(_spot.aqi_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_spot.aqi_dot, LV_OPA_COVER, 0);
-
-    _spot.aqi_lbl = lv_label_create(row2);
-    make_passive(_spot.aqi_lbl);
-    lv_obj_set_style_text_font(_spot.aqi_lbl, &MontserratSemiBold16, 0);
-    lv_label_set_text(_spot.aqi_lbl, "AQI --");
-
-    // Echo Spot signature dual-tone split large numerals (clean HH:MM, no numeric seconds)
-    _spot.hour_lbl = lv_label_create(_spot.page);
-    make_passive(_spot.hour_lbl);
-    lv_obj_set_width(_spot.hour_lbl, 148);
-    lv_obj_set_style_text_align(_spot.hour_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(_spot.hour_lbl, &CommissionerMedium108, 0);
-    lv_label_set_text(_spot.hour_lbl, "00");
-    lv_obj_align(_spot.hour_lbl, LV_ALIGN_CENTER, -88, 6);
-
-    _spot.colon_top = make_plain_box(_spot.page, 7, 7);
-    lv_obj_set_style_radius(_spot.colon_top, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_spot.colon_top, LV_OPA_COVER, 0);
-    lv_obj_align(_spot.colon_top, LV_ALIGN_CENTER, 0, -8);
-
-    _spot.colon_bot = make_plain_box(_spot.page, 7, 7);
-    lv_obj_set_style_radius(_spot.colon_bot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_spot.colon_bot, LV_OPA_COVER, 0);
-    lv_obj_align(_spot.colon_bot, LV_ALIGN_CENTER, 0, 22);
-
-    _spot.min_lbl = lv_label_create(_spot.page);
-    make_passive(_spot.min_lbl);
-    lv_obj_set_width(_spot.min_lbl, 148);
-    lv_obj_set_style_text_align(_spot.min_lbl, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(_spot.min_lbl, &CommissionerMedium108, 0);
-    lv_label_set_text(_spot.min_lbl, "00");
-    lv_obj_align(_spot.min_lbl, LV_ALIGN_CENTER, 88, 6);
-
-    // Lower weekday & date cleanly balanced above the bottom smile arc
-    _spot.date_lbl = lv_label_create(_spot.page);
-    make_passive(_spot.date_lbl);
-    lv_obj_set_style_text_font(_spot.date_lbl, &MontserratSemiBold18, 0);
-    lv_obj_set_style_text_letter_space(_spot.date_lbl, 2, 0);
-    lv_label_set_text(_spot.date_lbl, "TUESDAY  /  NOV 24");
-    lv_obj_align(_spot.date_lbl, LV_ALIGN_CENTER, 0, 120);
-
-    // Clip bottom smile arc (54..126 deg -> y in 411..464) so LVGL skips arc rendering on upper 404 rows
-    lv_obj_t* sec_clip = make_plain_box(_spot.page, 466, 62);
-    lv_obj_set_pos(sec_clip, 0, 404);
-
-    _spot.sec_arc = lv_arc_create(sec_clip);
-    make_passive(_spot.sec_arc);
-    lv_obj_set_size(_spot.sec_arc, 462, 462);
-    lv_obj_set_pos(_spot.sec_arc, 2, 2 - 404);
-    lv_arc_set_bg_angles(_spot.sec_arc, 54, 126);
-    lv_arc_set_mode(_spot.sec_arc, LV_ARC_MODE_REVERSE);
-    lv_arc_set_range(_spot.sec_arc, 0, 59);
-    lv_arc_set_value(_spot.sec_arc, 0);
-    lv_obj_set_style_arc_width(_spot.sec_arc, 6, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(_spot.sec_arc, 6, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(_spot.sec_arc, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(_spot.sec_arc, true, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(_spot.sec_arc, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(_spot.sec_arc, 0, LV_PART_KNOB);
-}
-
-/* -------------------------------------------------------------------------- */
-/*        Face 3: Bauhaus Atelier (Full-Screen Max Bill / Nomos Dial)         */
-/* -------------------------------------------------------------------------- */
-
-void ClockFacesView::init_bauhaus()
-{
-    _bauhaus.page = make_plain_box(_scroller, 466, 466);
-    lv_obj_set_pos(_bauhaus.page, 0, 1398);
-    lv_obj_set_style_bg_opa(_bauhaus.page, LV_OPA_COVER, 0);
-
-    // Full-perimeter hairline bezel ring right at the circular screen boundary
-    _bauhaus.outer_ring = make_plain_box(_bauhaus.page, 464, 464);
-    lv_obj_set_style_radius(_bauhaus.outer_ring, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(_bauhaus.outer_ring, 1, 0);
-    lv_obj_center(_bauhaus.outer_ring);
-
-    // 60 full-perimeter horological chapter indices reaching r = 229
-    for (int i = 0; i < 60; ++i) {
-        const bool is_cardinal = (i % 15 == 0);
-        const bool is_hour     = (i % 5 == 0);
-        const int w            = is_cardinal ? 3 : (is_hour ? 2 : 1);
-        const float r_in       = is_cardinal ? 205.0f : (is_hour ? 213.0f : 220.0f);
-        const float r_out      = 228.5f;
-        lv_obj_t* line         = make_radial_line(_bauhaus.page, w);
-        set_radial_line(line, _bauhaus.tick_pts[i].data(), static_cast<float>(i) * 6.0f, r_in, r_out);
-        _bauhaus.ticks[i] = line;
-    }
-
-    // Minimalist Arabic cardinal numerals 12 & 6 + horological wordmarks
-    _bauhaus.num_12 = lv_label_create(_bauhaus.page);
-    make_passive(_bauhaus.num_12);
-    lv_obj_set_style_text_font(_bauhaus.num_12, &lv_font_maple_mono_medium_28, 0);
-    lv_label_set_text(_bauhaus.num_12, "12");
-    lv_obj_align(_bauhaus.num_12, LV_ALIGN_CENTER, 0, -174);
-
-    _bauhaus.brand_lbl = lv_label_create(_bauhaus.page);
-    make_passive(_bauhaus.brand_lbl);
-    lv_obj_set_style_text_font(_bauhaus.brand_lbl, &lv_font_montserrat_10, 0);
-    lv_obj_set_style_text_letter_space(_bauhaus.brand_lbl, 4, 0);
-    lv_label_set_text(_bauhaus.brand_lbl, "ECHO ATELIER");
-    lv_obj_align(_bauhaus.brand_lbl, LV_ALIGN_CENTER, 0, -130);
-
-    _bauhaus.sub_lbl = lv_label_create(_bauhaus.page);
-    make_passive(_bauhaus.sub_lbl);
-    lv_obj_set_style_text_font(_bauhaus.sub_lbl, &lv_font_montserrat_10, 0);
-    lv_obj_set_style_text_letter_space(_bauhaus.sub_lbl, 3, 0);
-    lv_label_set_text(_bauhaus.sub_lbl, "CHRONOMETER");
-    lv_obj_align(_bauhaus.sub_lbl, LV_ALIGN_CENTER, 0, 132);
-
-    _bauhaus.num_6 = lv_label_create(_bauhaus.page);
-    make_passive(_bauhaus.num_6);
-    lv_obj_set_style_text_font(_bauhaus.num_6, &lv_font_maple_mono_medium_28, 0);
-    lv_label_set_text(_bauhaus.num_6, "6");
-    lv_obj_align(_bauhaus.num_6, LV_ALIGN_CENTER, 0, 174);
-
-    // 9 o'clock recessed Atmosphere Complication Sub-Plate (Weather + Wind + AQI)
-    _bauhaus.atmo_plate = make_plain_box(_bauhaus.page, 118, 78);
-    lv_obj_set_style_radius(_bauhaus.atmo_plate, 12, 0);
-    lv_obj_set_style_bg_opa(_bauhaus.atmo_plate, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(_bauhaus.atmo_plate, 1, 0);
-    lv_obj_align(_bauhaus.atmo_plate, LV_ALIGN_CENTER, -112, 0);
-
-    lv_obj_t* r1 = make_plain_box(_bauhaus.atmo_plate, 108, 22);
-    lv_obj_align(r1, LV_ALIGN_TOP_MID, 0, 6);
-    lv_obj_set_flex_flow(r1, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(r1, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(r1, 4, 0);
-    _bauhaus.w_icon   = create_weather_icon(r1);
-    _bauhaus.temp_lbl = lv_label_create(r1);
-    make_passive(_bauhaus.temp_lbl);
-    lv_obj_set_style_text_font(_bauhaus.temp_lbl, &lv_font_montserrat_16, 0);
-    lv_label_set_text(_bauhaus.temp_lbl, "--\xC2\xB0" "C");
-
-    _bauhaus.wind_lbl = lv_label_create(_bauhaus.atmo_plate);
-    make_passive(_bauhaus.wind_lbl);
-    lv_obj_set_style_text_font(_bauhaus.wind_lbl, &lv_font_montserrat_14, 0);
-    lv_label_set_text(_bauhaus.wind_lbl, "Wind --");
-    lv_obj_align(_bauhaus.wind_lbl, LV_ALIGN_CENTER, 0, 4);
-
-    lv_obj_t* r3 = make_plain_box(_bauhaus.atmo_plate, 108, 18);
-    lv_obj_align(r3, LV_ALIGN_BOTTOM_MID, 0, -5);
-    lv_obj_set_flex_flow(r3, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(r3, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(r3, 4, 0);
-    _bauhaus.aqi_dot = make_plain_box(r3, 6, 6);
-    lv_obj_set_style_radius(_bauhaus.aqi_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_bauhaus.aqi_dot, LV_OPA_COVER, 0);
-    _bauhaus.aqi_lbl = lv_label_create(r3);
-    make_passive(_bauhaus.aqi_lbl);
-    lv_obj_set_style_text_font(_bauhaus.aqi_lbl, &lv_font_montserrat_14, 0);
-    lv_label_set_text(_bauhaus.aqi_lbl, "AQI --");
-
-    // 3 o'clock chamfered Day-Date Window ("TUE | 24")
-    _bauhaus.date_win = make_plain_box(_bauhaus.page, 94, 36);
-    lv_obj_set_style_radius(_bauhaus.date_win, 8, 0);
-    lv_obj_set_style_bg_opa(_bauhaus.date_win, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(_bauhaus.date_win, 1, 0);
-    lv_obj_align(_bauhaus.date_win, LV_ALIGN_CENTER, 118, 0);
-
-    _bauhaus.wday_lbl = lv_label_create(_bauhaus.date_win);
-    make_passive(_bauhaus.wday_lbl);
-    lv_obj_set_style_text_font(_bauhaus.wday_lbl, &MontserratSemiBold16, 0);
-    lv_label_set_text(_bauhaus.wday_lbl, "TUE");
-    lv_obj_align(_bauhaus.wday_lbl, LV_ALIGN_LEFT_MID, 10, 0);
-
-    _bauhaus.date_div = make_plain_box(_bauhaus.date_win, 1, 18);
-    lv_obj_set_style_bg_opa(_bauhaus.date_div, LV_OPA_COVER, 0);
-    lv_obj_align(_bauhaus.date_div, LV_ALIGN_CENTER, 6, 0);
-
-    _bauhaus.mday_lbl = lv_label_create(_bauhaus.date_win);
-    make_passive(_bauhaus.mday_lbl);
-    lv_obj_set_style_text_font(_bauhaus.mday_lbl, &MontserratSemiBold16, 0);
-    lv_label_set_text(_bauhaus.mday_lbl, "24");
-    lv_obj_align(_bauhaus.mday_lbl, LV_ALIGN_RIGHT_MID, -10, 0);
-
-    // Sculpted analog hands (tight bounding boxes updated per second)
-    _bauhaus.hour_hand = make_radial_line(_bauhaus.page, 7);
-    _bauhaus.hour_lume = make_radial_line(_bauhaus.page, 3);
-    _bauhaus.min_hand  = make_radial_line(_bauhaus.page, 5);
-    _bauhaus.min_lume  = make_radial_line(_bauhaus.page, 1);
-    _bauhaus.sec_hand  = make_radial_line(_bauhaus.page, 3);
-
-    // Machined dual-layer center pinion cap
-    _bauhaus.cap_outer = make_plain_box(_bauhaus.page, 15, 15);
-    lv_obj_set_style_radius(_bauhaus.cap_outer, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_bauhaus.cap_outer, LV_OPA_COVER, 0);
-    lv_obj_center(_bauhaus.cap_outer);
-
-    _bauhaus.cap_inner = make_plain_box(_bauhaus.page, 7, 7);
-    lv_obj_set_style_radius(_bauhaus.cap_inner, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(_bauhaus.cap_inner, LV_OPA_COVER, 0);
-    lv_obj_center(_bauhaus.cap_inner);
-}
-
-/* -------------------------------------------------------------------------- */
 /*                       Page & Edge Swipe Indicators                         */
 /* -------------------------------------------------------------------------- */
 
 void ClockFacesView::init_indicators()
 {
-    // Left vertical watch-face index pills (4 dots, auto-fades after interaction)
-    _ind_wrap = make_plain_box(_root, 12, 68);
+    // Left vertical watch-face index pills (2 dots, auto-fades after interaction)
+    _ind_wrap = make_plain_box(_root, 12, 42);
     lv_obj_align(_ind_wrap, LV_ALIGN_LEFT_MID, 10, 0);
     lv_obj_set_flex_flow(_ind_wrap, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(_ind_wrap, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -915,12 +664,12 @@ void ClockFacesView::applyTheme()
 
     lv_obj_set_style_bg_color(_root, lv_color_hex(theme.background), 0);
 
-    /* ---- Face 0: Authentic Amazon Echo Time ---- */
-    const uint32_t echo_bg       = is_light ? 0xF7EAEB : 0x160C10;
-    const uint32_t echo_num_col  = is_light ? 0x6B1329 : 0xF5D5DC;
-    const uint32_t echo_hour_col = is_light ? 0xF28E9C : 0xF79AA8;
-    const uint32_t echo_min_col  = is_light ? 0xD63B54 : 0xE14B65;
-    const uint32_t echo_sec_col  = is_light ? 0x1EA2D6 : 0x38BDF8;
+    /* ---- Face 0: Authentic Amazon Echo Time (Dark: 1B Smoked Rose Quartz on Pure #000000 AMOLED) ---- */
+    const uint32_t echo_bg       = is_light ? 0xF7EAEB : 0x000000;
+    const uint32_t echo_num_col  = is_light ? 0x6B1329 : 0xB596A1;
+    const uint32_t echo_hour_col = is_light ? 0xF28E9C : 0xCF7A8C;
+    const uint32_t echo_min_col  = is_light ? 0xD63B54 : 0xBE3A52;
+    const uint32_t echo_sec_col  = is_light ? 0x1EA2D6 : 0x3A9AB8;
 
     lv_obj_set_style_bg_color(_echo.page, lv_color_hex(echo_bg), 0);
     lv_obj_set_style_text_color(_echo.num_12, lv_color_hex(echo_num_col), 0);
@@ -931,87 +680,34 @@ void ClockFacesView::applyTheme()
     lv_obj_set_style_line_color(_echo.min_hand, lv_color_hex(echo_min_col), 0);
     lv_obj_set_style_line_color(_echo.hour_hand, lv_color_hex(echo_hour_col), 0);
 
-    /* ---- Face 1: Echo Halo ---- */
-    const uint32_t halo_accent = is_light ? 0xD97757 : 0x2DD4BF;
-    const uint32_t halo_tip    = is_light ? 0xC84B28 : 0x7DD3FC;
+    /* ---- Face 1: Echo Halo (2D Misted Titanium & Ice-Teal Dual-Hierarchy) ---- */
+    const uint32_t halo_accent      = is_light ? 0xD97757 : 0x2DD4BF;
+    const uint32_t halo_tip         = is_light ? 0xC84B28 : 0x7DD3FC;
+    const uint32_t halo_hour_col    = is_light ? 0x363128 : 0xCDD5DF;
+    const uint32_t halo_colon_col   = is_light ? 0x9C8B70 : 0x5E7285;
+    const uint32_t halo_min_col     = is_light ? 0xBE5B38 : 0x7CC4BC;
+    const uint32_t halo_date_col    = is_light ? 0x756A54 : 0x7F8C9A;
+    const uint32_t halo_temp_col    = is_light ? 0x3D372D : 0xBFC7D1;
+    const uint32_t halo_wind_col    = is_light ? 0x756A54 : 0x7A8694;
+    const uint32_t halo_dock_bg     = is_light ? 0xFCF4D4 : 0x13171D;
+    const uint32_t halo_dock_border = is_light ? 0xE4D39B : 0x252D38;
 
     lv_obj_set_style_bg_color(_halo.page, lv_color_hex(theme.background), 0);
     lv_obj_set_style_bg_color(_halo.sec_halo, lv_color_hex(halo_accent), 0);
     lv_obj_set_style_bg_color(_halo.sec_dot, lv_color_hex(halo_tip), 0);
-    lv_obj_set_style_text_color(_halo.date_label, lv_color_hex(theme.textSecondary), 0);
+    lv_obj_set_style_text_color(_halo.date_label, lv_color_hex(halo_date_col), 0);
     lv_obj_set_style_bg_color(_halo.rule_bar, lv_color_hex(halo_accent), 0);
-    lv_obj_set_style_text_color(_halo.time_label, lv_color_hex(theme.textPrimary), 0);
+    lv_obj_set_style_text_color(_halo.hour_label, lv_color_hex(halo_hour_col), 0);
+    lv_obj_set_style_text_color(_halo.colon_label, lv_color_hex(halo_colon_col), 0);
+    lv_obj_set_style_text_color(_halo.min_label, lv_color_hex(halo_min_col), 0);
 
-    lv_obj_set_style_bg_color(_halo.dock, lv_color_hex(theme.cardBackground), 0);
-    lv_obj_set_style_border_color(_halo.dock, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_bg_color(_halo.div1, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_bg_color(_halo.div2, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_text_color(_halo.temp_label, lv_color_hex(theme.textPrimary), 0);
-    style_wind_icon(_halo.wind_icon, theme.textSecondary);
-    lv_obj_set_style_text_color(_halo.wind_label, lv_color_hex(theme.textSecondary), 0);
-
-    /* ---- Face 2: Echo Spot Horizon ---- */
-    const uint32_t spot_accent  = is_light ? 0xD97757 : 0x38BDF8;
-    const uint32_t spot_sky_bg  = is_light ? 0xEFE3B4 : 0x10202B;
-    const uint32_t spot_sky_bdr = is_light ? 0xDFCC92 : 0x1E3A4C;
-    const uint32_t spot_arc_bg  = is_light ? 0xE2D29E : 0x1B2632;
-
-    lv_obj_set_style_bg_color(_spot.page, lv_color_hex(theme.background), 0);
-    lv_obj_set_style_arc_color(_spot.sky_arc, lv_color_hex(spot_arc_bg), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(_spot.sky_arc, lv_color_hex(spot_accent), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(_spot.dome, lv_color_hex(spot_sky_bg), 0);
-    lv_obj_set_style_border_color(_spot.dome, lv_color_hex(spot_sky_bdr), 0);
-    lv_obj_set_style_text_color(_spot.cond_temp_lbl, lv_color_hex(theme.textPrimary), 0);
-    style_wind_icon(_spot.wind_icon, theme.textSecondary);
-    lv_obj_set_style_text_color(_spot.wind_lbl, lv_color_hex(theme.textSecondary), 0);
-    lv_obj_set_style_bg_color(_spot.meta_sep_dot, lv_color_hex(theme.textMuted), 0);
-
-    lv_obj_set_style_text_color(_spot.hour_lbl, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_bg_color(_spot.colon_top, lv_color_hex(spot_accent), 0);
-    lv_obj_set_style_bg_color(_spot.colon_bot, lv_color_hex(spot_accent), 0);
-    lv_obj_set_style_text_color(_spot.min_lbl, lv_color_hex(spot_accent), 0);
-    lv_obj_set_style_text_color(_spot.date_lbl, lv_color_hex(theme.textSecondary), 0);
-    lv_obj_set_style_arc_color(_spot.sec_arc, lv_color_hex(spot_arc_bg), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(_spot.sec_arc, lv_color_hex(spot_accent), LV_PART_INDICATOR);
-
-    /* ---- Face 3: Bauhaus Atelier ---- */
-    const uint32_t dial_bg      = is_light ? 0xFAF3D8 : 0x0A0E13;
-    const uint32_t sub_plate_bg = is_light ? 0xF3E6BC : 0x131922;
-    const uint32_t vermilion    = is_light ? 0xD64933 : 0xFF6B4A;
-    const uint32_t lume_col     = is_light ? 0xFCF4D4 : 0x101820;
-
-    lv_obj_set_style_bg_color(_bauhaus.page, lv_color_hex(dial_bg), 0);
-    lv_obj_set_style_border_color(_bauhaus.outer_ring, lv_color_hex(theme.border), 0);
-
-    for (int i = 0; i < 60; ++i) {
-        const bool is_hour = (i % 5 == 0);
-        lv_obj_set_style_line_color(_bauhaus.ticks[i],
-                                    lv_color_hex(is_hour ? theme.textPrimary : theme.textMuted), 0);
-    }
-
-    lv_obj_set_style_text_color(_bauhaus.num_12, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_text_color(_bauhaus.num_6, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_text_color(_bauhaus.brand_lbl, lv_color_hex(theme.textMuted), 0);
-    lv_obj_set_style_text_color(_bauhaus.sub_lbl, lv_color_hex(theme.textMuted), 0);
-
-    lv_obj_set_style_bg_color(_bauhaus.atmo_plate, lv_color_hex(sub_plate_bg), 0);
-    lv_obj_set_style_border_color(_bauhaus.atmo_plate, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_text_color(_bauhaus.temp_lbl, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_text_color(_bauhaus.wind_lbl, lv_color_hex(theme.textSecondary), 0);
-
-    lv_obj_set_style_bg_color(_bauhaus.date_win, lv_color_hex(sub_plate_bg), 0);
-    lv_obj_set_style_border_color(_bauhaus.date_win, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_text_color(_bauhaus.wday_lbl, lv_color_hex(vermilion), 0);
-    lv_obj_set_style_bg_color(_bauhaus.date_div, lv_color_hex(theme.border), 0);
-    lv_obj_set_style_text_color(_bauhaus.mday_lbl, lv_color_hex(theme.textPrimary), 0);
-
-    lv_obj_set_style_line_color(_bauhaus.hour_hand, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_line_color(_bauhaus.hour_lume, lv_color_hex(lume_col), 0);
-    lv_obj_set_style_line_color(_bauhaus.min_hand, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_line_color(_bauhaus.min_lume, lv_color_hex(lume_col), 0);
-    lv_obj_set_style_line_color(_bauhaus.sec_hand, lv_color_hex(vermilion), 0);
-    lv_obj_set_style_bg_color(_bauhaus.cap_outer, lv_color_hex(theme.textPrimary), 0);
-    lv_obj_set_style_bg_color(_bauhaus.cap_inner, lv_color_hex(vermilion), 0);
+    lv_obj_set_style_bg_color(_halo.dock, lv_color_hex(halo_dock_bg), 0);
+    lv_obj_set_style_border_color(_halo.dock, lv_color_hex(halo_dock_border), 0);
+    lv_obj_set_style_bg_color(_halo.div1, lv_color_hex(halo_dock_border), 0);
+    lv_obj_set_style_bg_color(_halo.div2, lv_color_hex(halo_dock_border), 0);
+    lv_obj_set_style_text_color(_halo.temp_label, lv_color_hex(halo_temp_col), 0);
+    style_wind_icon(_halo.wind_icon, halo_wind_col);
+    lv_obj_set_style_text_color(_halo.wind_label, lv_color_hex(halo_wind_col), 0);
 
     refresh_indicator_visuals(!_ind_dimmed);
     _last_poll_ms = 0;
@@ -1032,12 +728,6 @@ void ClockFacesView::update_single_face(int idx, const TimeHms& t, const DateYmd
         break;
     case 1:
         update_echo_halo(t, d, wday, w, refresh_meta);
-        break;
-    case 2:
-        update_echo_spot(t, d, wday, w, refresh_meta);
-        break;
-    case 3:
-        update_bauhaus(t, d, wday, w, refresh_meta);
         break;
     default:
         break;
@@ -1192,7 +882,8 @@ void ClockFacesView::update_echo_halo(const TimeHms& t, const DateYmd& d, int wd
     lv_obj_set_pos(_halo.sec_dot, cx - 3, cy - 3);
 
     if (refresh_meta) {
-        lv_label_set_text(_halo.time_label, fmt::format("{:02d}:{:02d}", t.hour, t.minute).c_str());
+        lv_label_set_text(_halo.hour_label, fmt::format("{:02d}", t.hour).c_str());
+        lv_label_set_text(_halo.min_label, fmt::format("{:02d}", t.minute).c_str());
 
         const int m_idx = std::clamp(static_cast<int>(d.month) - 1, 0, 11);
         lv_label_set_text(_halo.date_label,
@@ -1224,97 +915,6 @@ void ClockFacesView::update_echo_halo(const TimeHms& t, const DateYmd& d, int wd
             lv_label_set_text(_halo.aqi_label, fmt::format("AQ {}", w.aqiValue).c_str());
         } else {
             lv_label_set_text(_halo.aqi_label, "AQ --");
-        }
-    }
-}
-
-void ClockFacesView::update_echo_spot(const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w,
-                                      bool refresh_meta)
-{
-    const bool is_light = (_last_theme == Hal::ThemeMode::Light);
-    const int sec       = std::clamp(static_cast<int>(t.second), 0, 59);
-
-    lv_arc_set_value(_spot.sec_arc, sec);
-
-    // Gentle breathing colon pulse on alternate seconds
-    const lv_opa_t pulse = (sec % 2 == 0) ? LV_OPA_COVER : LV_OPA_40;
-    lv_obj_set_style_bg_opa(_spot.colon_top, pulse, 0);
-    lv_obj_set_style_bg_opa(_spot.colon_bot, pulse, 0);
-
-    if (refresh_meta) {
-        lv_label_set_text(_spot.hour_lbl, fmt::format("{:02d}", t.hour).c_str());
-        lv_label_set_text(_spot.min_lbl, fmt::format("{:02d}", t.minute).c_str());
-        lv_arc_set_value(_spot.sky_arc, static_cast<int>(t.hour) * 60 + static_cast<int>(t.minute));
-
-        const int m_idx = std::clamp(static_cast<int>(d.month) - 1, 0, 11);
-        lv_label_set_text(_spot.date_lbl,
-                          fmt::format("{}  /  {} {:02d}", kWeekLong[wday], kMonthShort[m_idx], d.day).c_str());
-
-        update_weather_icon(_spot.w_icon, w.valid ? w.condition : "Clear", is_light);
-        if (w.valid) {
-            const std::string cond = w.condition.empty() ? "Weather" : w.condition;
-            const std::string tmp  = w.tempDisplay.empty() ? "--\xC2\xB0" "C" : w.tempDisplay;
-            lv_label_set_text(_spot.cond_temp_lbl, fmt::format("{}  {}", cond, tmp).c_str());
-        } else {
-            lv_label_set_text(_spot.cond_temp_lbl, "Syncing  --\xC2\xB0" "C");
-        }
-
-        if (w.valid && !w.windText.empty()) {
-            lv_label_set_text(_spot.wind_lbl, w.windText.c_str());
-        } else {
-            lv_label_set_text(_spot.wind_lbl, "Wind --");
-        }
-
-        const uint32_t acol = aqi_badge_color(w.valid ? w.aqiLevel : weather::AqiLevel::Unknown, is_light);
-        lv_obj_set_style_bg_color(_spot.aqi_dot, lv_color_hex(acol), 0);
-        lv_obj_set_style_text_color(_spot.aqi_lbl, lv_color_hex(acol), 0);
-        if (w.valid && w.aqiValue >= 0) {
-            lv_label_set_text(_spot.aqi_lbl, fmt::format("AQI {}", w.aqiValue).c_str());
-        } else {
-            lv_label_set_text(_spot.aqi_lbl, "AQI --");
-        }
-    }
-}
-
-void ClockFacesView::update_bauhaus(const TimeHms& t, const DateYmd& d, int wday, const weather::Snapshot& w,
-                                    bool refresh_meta)
-{
-    const bool is_light = (_last_theme == Hal::ThemeMode::Light);
-    const int sec       = std::clamp(static_cast<int>(t.second), 0, 59);
-
-    const float sec_deg  = static_cast<float>(sec) * 6.0f;
-    const float min_deg  = static_cast<float>(t.minute) * 6.0f + static_cast<float>(sec) * 0.1f;
-    const float hour_deg = static_cast<float>(t.hour % 12) * 30.0f + static_cast<float>(t.minute) * 0.5f;
-
-    set_radial_line(_bauhaus.hour_hand, _bauhaus.hour_pts, hour_deg, -20.0f, 118.0f);
-    set_radial_line(_bauhaus.hour_lume, _bauhaus.hour_lume_pts, hour_deg, 30.0f, 105.0f);
-
-    set_radial_line(_bauhaus.min_hand, _bauhaus.min_pts, min_deg, -26.0f, 180.0f);
-    set_radial_line(_bauhaus.min_lume, _bauhaus.min_lume_pts, min_deg, 38.0f, 165.0f);
-
-    set_radial_line(_bauhaus.sec_hand, _bauhaus.sec_pts, sec_deg, -36.0f, 204.0f);
-
-    if (refresh_meta) {
-        lv_label_set_text(_bauhaus.wday_lbl, kWeekShort[wday]);
-        lv_label_set_text(_bauhaus.mday_lbl, fmt::format("{:02d}", d.day).c_str());
-
-        update_weather_icon(_bauhaus.w_icon, w.valid ? w.condition : "Clear", is_light);
-        lv_label_set_text(_bauhaus.temp_lbl,
-                          (w.valid && !w.tempDisplay.empty()) ? w.tempDisplay.c_str() : "--\xC2\xB0" "C");
-
-        if (w.valid && !w.windText.empty()) {
-            lv_label_set_text(_bauhaus.wind_lbl, w.windText.c_str());
-        } else {
-            lv_label_set_text(_bauhaus.wind_lbl, "Wind --");
-        }
-
-        const uint32_t acol = aqi_badge_color(w.valid ? w.aqiLevel : weather::AqiLevel::Unknown, is_light);
-        lv_obj_set_style_bg_color(_bauhaus.aqi_dot, lv_color_hex(acol), 0);
-        lv_obj_set_style_text_color(_bauhaus.aqi_lbl, lv_color_hex(acol), 0);
-        if (w.valid && w.aqiValue >= 0) {
-            lv_label_set_text(_bauhaus.aqi_lbl, fmt::format("AQI {}", w.aqiValue).c_str());
-        } else {
-            lv_label_set_text(_bauhaus.aqi_lbl, "AQI --");
         }
     }
 }
