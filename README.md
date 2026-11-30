@@ -6,7 +6,7 @@ M5Stack StopWatch user demo for hardware evaluation.
 ### Fetch Dependencies
 
 ```bash
-python3 ./fetch_repos.py
+python3 scripts/fetch_repos.py
 ```
 
 ### Tool Chains

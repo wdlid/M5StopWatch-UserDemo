@@ -11,4 +11,4 @@
 #include "app_imu/app_imu.h"
 #include "app_gemini/app_gemini.h"
 #include "app_badge/app_badge.h"
-#include "apps/app_alarm_clock/app_alarm_clock.h"
+#include "app_alarm_clock/app_alarm_clock.h"

@@ -76,35 +76,41 @@ Or manually via esptool:
 M5StopWatch-UserDemo/
 ├── main/
 │   ├── main.cpp               # Entry point (app_main): initializes HAL, UI HAL, and installs Mooncake apps
-│   ├── CMakeLists.txt         # Auto-globs apps/*, assets/*, hal/* (.c/.cc/.cpp)
+│   ├── CMakeLists.txt         # Auto-globs apps/*, assets/*, hal/* (.c/.cc/.cpp); switches to recovery/ when BUILD_RECOVERY is set
+│   ├── recovery/              # Lightweight 1.5 MB recovery firmware (recovery_main.cpp)
 │   ├── hal/                   # Hardware Abstraction Layer (GetHAL() singleton)
 │   │   ├── hal.h / hal.cpp    # Core HAL interface & LvglLockGuard
 │   │   ├── hal_*.cpp          # Subsystems: display, audio, imu, wifi/network, ota, badge, rtc, alarm, pmic, ioe, fs, eyecare
-│   │   ├── drivers/           # Low-level hardware drivers
-│   │   └── utils/             # Button handler, captive portal / AP web UI assets
+│   │   ├── drivers/           # Low-level hardware drivers (cst820, rx8130)
+│   │   └── utils/             # Button handler, config_ap, ota, settings, wear_levelling
 │   ├── apps/                  # Mooncake AppAbility implementations
 │   │   ├── apps.h             # Master header for all apps
-│   │   ├── common/            # FirmwareVersion (common.h), status_bar, arc_top_clock, key_manager, audio, loading_page, toast
-│   │   ├── app_launcher/      # Circular launcher & FluidBox physics background
-│   │   ├── app_watch_face/    # Multiple watch faces (classic, simple, big_number, number_flow)
+│   │   ├── common/            # FirmwareVersion (common.h), status_bar, arc_top_clock, key_manager, audio, loading_page, weather
+│   │   ├── app_launcher/      # Circular orbital launcher & clock faces
 │   │   ├── app_stopwatch/     # Stopwatch timer app
 │   │   ├── app_alarm_clock/   # Alarm management & trigger view
 │   │   ├── app_gemini/        # Gemini AI voice client, ECH connector, WebSocket/HTTP config server
 │   │   ├── app_badge/         # Electronic badge viewer & Wi-Fi AP image manager
-│   │   ├── app_fft/           # Real-time microphone audio spectrum visualizer
 │   │   ├── app_imu/           # IMU visualizer
-│   │   ├── app_lucky_wheel/   # Interactive lucky wheel game
 │   │   ├── app_setup/         # System settings (brightness, color temp, volume, Wi-Fi, OTA update, factory reset)
 │   │   └── app_template/      # Reference template for creating new apps
-│   └── assets/                # Fonts, images, icons, sound effects (boot_sfx.bin)
+│   └── assets/                # Fonts, images (and SVG sources under images/src/), sound effects (boot_sfx.bin)
+├── sim/                       # Emscripten/LVGL WebAssembly simulator
+│   ├── previews/              # Static browser UI design previews (clock_faces_preview.html, launcher_demos.html)
+│   └── stubs/                 # Platform header stubs for host/WASM build
 ├── components/                # External git components (auto-fetched, gitignored)
 ├── managed_components/        # ESP-IDF component manager packages (espressif__esp_codec_dev)
 ├── patches/                   # Local patches applied to M5IOE1 and M5PM1
 ├── scripts/
 │   ├── fetch_components.py    # PlatformIO pre-build dependency fetcher & patcher
-│   └── bump_version.py        # Increments FirmwareVersion in main/apps/common/common.h
+│   ├── fetch_repos.py         # Standalone ESP-IDF dependency fetcher (reads repos.json)
+│   ├── build_recovery_env.py  # PlatformIO pre-script enabling BUILD_RECOVERY
+│   ├── enable_ccache.py       # PlatformIO ccache shim script
+│   ├── bump_version.py        # Increments FirmwareVersion in main/apps/common/common.h
+│   ├── merge_factory_bin.py   # Merges 0x0 factory binary
+│   └── convert_launcher_icons.py # Rasterizes SVG icons into LVGL RGB565A8 .c assets
 ├── platformio.ini             # Authoritative PlatformIO config & [m5_components] manifest
-└── repos.json                 # Mirror dependency manifest for standalone fetch_repos.py
+└── repos.json                 # Mirror dependency manifest for scripts/fetch_repos.py
 ```
 
 ---
