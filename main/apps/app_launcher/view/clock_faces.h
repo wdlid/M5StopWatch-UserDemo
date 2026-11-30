@@ -99,15 +99,17 @@ private:
         lv_obj_t* hour_label  = nullptr;
         lv_obj_t* colon_label = nullptr;
         lv_obj_t* min_label   = nullptr;
-        lv_obj_t* dock        = nullptr;
-        lv_obj_t* div1       = nullptr;
-        lv_obj_t* div2       = nullptr;
+        lv_obj_t* weather_row = nullptr;
         WeatherIconObjs w_icon;
-        lv_obj_t* temp_label = nullptr;
+        lv_obj_t* cond_label  = nullptr;
+        lv_obj_t* dock        = nullptr;
+        lv_obj_t* div1        = nullptr;
+        lv_obj_t* div2        = nullptr;
+        lv_obj_t* temp_label  = nullptr;
         WindIconObjs wind_icon;
-        lv_obj_t* wind_label = nullptr;
-        lv_obj_t* aqi_dot    = nullptr;
-        lv_obj_t* aqi_label  = nullptr;
+        lv_obj_t* wind_label  = nullptr;
+        lv_obj_t* aqi_dot     = nullptr;
+        lv_obj_t* aqi_label   = nullptr;
     };
 
     void init_echo_time();

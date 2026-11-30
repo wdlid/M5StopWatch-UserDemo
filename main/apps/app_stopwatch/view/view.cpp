@@ -35,10 +35,10 @@ static const StopwatchView::WidigetState_t _widget_state_paused = {
     "START",
 };
 
-static const int _btn_left_x  = -72;
-static const int _btn_left_y  = -143;
-static const int _btn_right_x = 72;
-static const int _btn_right_y = -143;
+static const int _btn_left_x  = -68;
+static const int _btn_left_y  = -74;
+static const int _btn_right_x = 68;
+static const int _btn_right_y = -74;
 
 static const uint32_t _color_status_bar_clock = 0xCDEBF9;
 static const uint32_t _color_elapsed_time     = 0xD8F2FF;
@@ -49,11 +49,11 @@ static const uint32_t _color_divider_info     = 0x58646A;
 
 static void apply_button_style(Button* button)
 {
-    button->setRadius(72 / 2 - 2);
+    button->setRadius(22);
     button->setBorderWidth(0);
-    button->setSize(105, 72);
+    button->setSize(116, 44);
     button->setAlign(LV_ALIGN_CENTER);
-    button->label().setTextFont(&lv_font_maple_mono_medium_24);
+    button->label().setTextFont(&MontserratSemiBold18);
 }
 
 void StopwatchView::init(lv_obj_t* parent)
@@ -68,6 +68,11 @@ void StopwatchView::init(lv_obj_t* parent)
     _arc_top_clock->init();
     _arc_top_clock->align(LV_ALIGN_TOP_MID, 0, 4);
 
+    _label_elapsed_time = std::make_unique<Label>(parent);
+    _label_elapsed_time->setTextFont(&lv_font_maple_mono_medium_48);
+    _label_elapsed_time->setTextColor(lv_color_hex(GetHAL().getTheme().textPrimary));
+    _label_elapsed_time->align(LV_ALIGN_TOP_MID, 0, 72);
+
     _btn_left = std::make_unique<Button>(parent);
     _btn_left->onClick().connect([this]() { handle_btn_left_clicked(); });
     apply_button_style(_btn_left.get());
@@ -78,39 +83,34 @@ void StopwatchView::init(lv_obj_t* parent)
 
     _panel_info = std::make_unique<Container>(parent);
     _panel_info->setBgColor(lv_color_hex(_color_panel_info));
-    _panel_info->align(LV_ALIGN_TOP_MID, 0, 148);
+    _panel_info->align(LV_ALIGN_TOP_MID, 0, 198);
     _panel_info->setPadding(0, 0, 0, 0);
     _panel_info->setBorderWidth(0);
-    _panel_info->setSize(466, 330);
-    _panel_info->setRadius(60);
-
-    _label_elapsed_time = std::make_unique<Label>(_panel_info->get());
-    _label_elapsed_time->setTextFont(&lv_font_maple_mono_medium_48);
-    _label_elapsed_time->setTextColor(lv_color_hex(_color_elapsed_time));
-    _label_elapsed_time->align(LV_ALIGN_TOP_MID, 0, 26);
+    _panel_info->setSize(466, 280);
+    _panel_info->setRadius(36);
 
     _divider_info = std::make_unique<Container>(_panel_info->get());
     _divider_info->setScrollbarMode(LV_SCROLLBAR_MODE_OFF);
     _divider_info->setBgColor(lv_color_hex(_color_divider_info));
-    _divider_info->align(LV_ALIGN_TOP_MID, 0, 98);
+    _divider_info->align(LV_ALIGN_TOP_MID, 0, 12);
     _divider_info->setBorderWidth(0);
-    _divider_info->setSize(160, 4);
-    _divider_info->setRadius(6);
+    _divider_info->setSize(48, 4);
+    _divider_info->setRadius(2);
 
     _panel_laps = std::make_unique<Container>(_panel_info->get());
     _panel_laps->setScrollbarMode(LV_SCROLLBAR_MODE_OFF);
     _panel_laps->setBgColor(lv_color_hex(_color_panel_laps));
-    _panel_laps->align(LV_ALIGN_TOP_MID, 0, 104);
-    _panel_laps->setPadding(24, 74, 0, 0);
+    _panel_laps->align(LV_ALIGN_TOP_MID, 0, 24);
+    _panel_laps->setPadding(12, 68, 0, 0);
     _panel_laps->setBorderWidth(0);
-    _panel_laps->setSize(466, 214);
-    _panel_laps->setRadius(60);
+    _panel_laps->setSize(466, 244);
+    _panel_laps->setRadius(24);
 
     _no_lap_label = std::make_unique<Label>(_panel_laps->get());
-    _no_lap_label->setTextFont(&lv_font_maple_mono_medium_28);
+    _no_lap_label->setTextFont(&lv_font_maple_mono_medium_24);
     _no_lap_label->setTextColor(lv_color_hex(_color_no_lap_label));
-    _no_lap_label->align(LV_ALIGN_TOP_MID, 0, 42);
-    _no_lap_label->setText("-.-");
+    _no_lap_label->align(LV_ALIGN_TOP_MID, 0, 56);
+    _no_lap_label->setText("NO LAPS");
 
     update_widget_state();
 
@@ -144,8 +144,8 @@ void StopwatchView::update(bool updateButtonStates)
     if (GetHAL().btnA.wasPressed()) {
         handle_btn_left_clicked();
 
-        _anim_btn_left_x = _btn_left_x + 8;
-        _anim_btn_left_y = _btn_left_y + 8;
+        _anim_btn_left_x = _btn_left_x + 4;
+        _anim_btn_left_y = _btn_left_y + 4;
     } else if (GetHAL().btnA.wasReleased()) {
         _anim_btn_left_x = _btn_left_x;
         _anim_btn_left_y = _btn_left_y;
@@ -154,17 +154,17 @@ void StopwatchView::update(bool updateButtonStates)
     if (GetHAL().btnB.wasPressed()) {
         handle_btn_right_clicked();
 
-        _anim_btn_right_x = _btn_right_x - 8;
-        _anim_btn_right_y = _btn_right_y + 8;
+        _anim_btn_right_x = _btn_right_x - 4;
+        _anim_btn_right_y = _btn_right_y + 4;
     } else if (GetHAL().btnB.wasReleased()) {
         _anim_btn_right_x = _btn_right_x;
         _anim_btn_right_y = _btn_right_y;
     }
 
-    if (!_anim_btn_left_x.done() || !_anim_btn_left_x.done()) {
+    if (!_anim_btn_left_x.done() || !_anim_btn_left_y.done()) {
         _btn_left->setPos(_anim_btn_left_x, _anim_btn_left_y);
     }
-    if (!_anim_btn_right_x.done() || !_anim_btn_right_x.done()) {
+    if (!_anim_btn_right_x.done() || !_anim_btn_right_y.done()) {
         _btn_right->setPos(_anim_btn_right_x, _anim_btn_right_y);
     }
 }
@@ -225,12 +225,12 @@ void StopwatchView::update_widget_state()
             LapLabel_t lap_label;
 
             lap_label.title = std::make_unique<Label>(_panel_laps->get());
-            lap_label.title->setTextFont(&lv_font_maple_mono_medium_28);
+            lap_label.title->setTextFont(&lv_font_maple_mono_medium_24);
             lap_label.title->setTextColor(lv_color_hex(_color_elapsed_time));
             lap_label.title->setText(fmt::format("LAP {}", i + 1));
 
             lap_label.time = std::make_unique<Label>(_panel_laps->get());
-            lap_label.time->setTextFont(&lv_font_maple_mono_medium_28);
+            lap_label.time->setTextFont(&lv_font_maple_mono_medium_24);
             lap_label.time->setTextColor(lv_color_hex(_color_elapsed_time));
             lap_label.time->setText(_stopwatch->elapsedtimeToString(laps[i]));
 
@@ -239,9 +239,9 @@ void StopwatchView::update_widget_state()
     }
 
     for (size_t i = 0; i < _lap_labels.size(); ++i) {
-        int y_offset = (new_size - 1 - i) * 48;
-        _lap_labels[i].title->align(LV_ALIGN_TOP_LEFT, 64, y_offset);
-        _lap_labels[i].time->align(LV_ALIGN_TOP_RIGHT, -64, y_offset);
+        int y_offset = (new_size - 1 - i) * 38;
+        _lap_labels[i].title->align(LV_ALIGN_TOP_LEFT, 72, y_offset);
+        _lap_labels[i].time->align(LV_ALIGN_TOP_RIGHT, -72, y_offset);
     }
 }
 

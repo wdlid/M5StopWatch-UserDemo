@@ -11,6 +11,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <hal/hal.h>
+#include <hal/utils/settings/settings.h>
 #include <mooncake_log.h>
 
 #include <atomic>
@@ -205,6 +206,97 @@ Snapshot g_snapshot;
 std::atomic<bool> g_fetching{false};
 std::atomic<uint32_t> g_next_fetch_ms{0};
 uint32_t g_last_tick_ms = 0;
+bool g_cache_loaded     = false;
+
+constexpr const char* kCacheNamespace = "weather";
+constexpr const char* kCacheKey       = "cache";
+
+void rebuild_derived_fields(Snapshot& snap)
+{
+    if (snap.hasTemp) {
+        snap.temperature = std::to_string(snap.tempC) + "C";
+        snap.tempDisplay = std::to_string(snap.tempC) + "\xC2\xB0" "C";
+    }
+    if (!snap.windDir.empty() && !snap.windLevel.empty()) {
+        snap.windText = (snap.windDir == "Calm") ? snap.windDir : (snap.windDir + " " + snap.windLevel);
+    } else if (!snap.windDir.empty()) {
+        snap.windText = snap.windDir;
+    } else if (!snap.windLevel.empty()) {
+        snap.windText = snap.windLevel;
+    }
+    if (snap.aqiValue >= 0) {
+        snap.aqiText = "AQ" + std::to_string(snap.aqiValue);
+    }
+}
+
+void save_cache(const Snapshot& snap)
+{
+    if (!snap.valid) {
+        return;
+    }
+    JsonDocument doc;
+    doc["city"]      = kCityCode;
+    doc["hasTemp"]   = snap.hasTemp;
+    doc["tempC"]     = snap.tempC;
+    doc["condition"] = snap.condition;
+    doc["windDir"]   = snap.windDir;
+    doc["windLevel"] = snap.windLevel;
+    doc["humidity"]  = snap.humidity;
+    doc["aqiValue"]  = snap.aqiValue;
+    doc["aqiLevel"]  = static_cast<int>(snap.aqiLevel);
+
+    std::string payload;
+    serializeJson(doc, payload);
+    Settings settings(kCacheNamespace, true);
+    settings.SetString(kCacheKey, payload);
+}
+
+void load_cache_if_needed()
+{
+    if (g_cache_loaded) {
+        return;
+    }
+    g_cache_loaded = true;
+
+    Settings settings(kCacheNamespace, false);
+    std::string payload = settings.GetString(kCacheKey, "");
+    if (payload.empty()) {
+        return;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, payload) != DeserializationError::Ok) {
+        return;
+    }
+
+    const char* city = doc["city"] | "";
+    if (std::strcmp(city, kCityCode) != 0) {
+        return;
+    }
+
+    Snapshot snap;
+    snap.hasTemp   = doc["hasTemp"] | false;
+    snap.tempC     = doc["tempC"] | 0;
+    snap.condition = doc["condition"] | "";
+    snap.windDir   = doc["windDir"] | "";
+    snap.windLevel = doc["windLevel"] | "";
+    snap.humidity  = doc["humidity"] | "";
+    snap.aqiValue  = doc["aqiValue"] | -1;
+    int aqi_lv     = doc["aqiLevel"] | 0;
+    if (aqi_lv >= static_cast<int>(AqiLevel::Unknown) && aqi_lv <= static_cast<int>(AqiLevel::Hazardous)) {
+        snap.aqiLevel = static_cast<AqiLevel>(aqi_lv);
+    }
+    rebuild_derived_fields(snap);
+
+    if (snap.temperature.empty() && snap.condition.empty() && snap.aqiText.empty() && snap.windText.empty()) {
+        return;
+    }
+
+    snap.valid = true;
+    g_snapshot = std::move(snap);
+    mclog::tagInfo(_tag, "loaded cached weather: {} {} wind='{}' {}", g_snapshot.temperature, g_snapshot.condition,
+                   g_snapshot.windText, g_snapshot.aqiText);
+}
 
 void ensure_mutex()
 {
@@ -215,6 +307,7 @@ void ensure_mutex()
 
 void set_snapshot(Snapshot snap)
 {
+    save_cache(snap);
     ensure_mutex();
     if (xSemaphoreTake(g_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         g_snapshot = std::move(snap);
@@ -325,6 +418,12 @@ void fetch_task(void* /*arg*/)
 
 void tick()
 {
+    ensure_mutex();
+    if (g_mutex && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        load_cache_if_needed();
+        xSemaphoreGive(g_mutex);
+    }
+
     const uint32_t now = GetHAL().millis();
     if (now - g_last_tick_ms < kMinTickGapMs) {
         return;
@@ -355,6 +454,7 @@ Snapshot snapshot()
     ensure_mutex();
     Snapshot out;
     if (g_mutex && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        load_cache_if_needed();
         out = g_snapshot;
         xSemaphoreGive(g_mutex);
     }

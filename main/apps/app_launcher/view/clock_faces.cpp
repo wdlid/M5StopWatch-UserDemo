@@ -528,7 +528,7 @@ void ClockFacesView::init_echo_halo()
     lv_obj_set_flex_flow(_halo.time_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(_halo.time_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(_halo.time_row, 0, 0);
-    lv_obj_align(_halo.time_row, LV_ALIGN_CENTER, 0, -4);
+    lv_obj_align(_halo.time_row, LV_ALIGN_CENTER, 0, -14);
 
     _halo.hour_label = lv_label_create(_halo.time_row);
     make_passive(_halo.hour_label);
@@ -545,21 +545,34 @@ void ClockFacesView::init_echo_halo()
     lv_obj_set_style_text_font(_halo.min_label, &CommissionerMedium108, 0);
     lv_label_set_text(_halo.min_label, "00");
 
-    // Bottom 3-zone Atmosphere Dock (Weather · Wind · AQI)
-    _halo.dock = make_plain_box(_halo.page, 286, 44);
-    lv_obj_set_style_radius(_halo.dock, 22, 0);
+    // Prominent Weather Condition Row (Icon + Condition text) directly beneath the clock
+    _halo.weather_row = make_plain_box(_halo.page, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(_halo.weather_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(_halo.weather_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(_halo.weather_row, 8, 0);
+    lv_obj_align(_halo.weather_row, LV_ALIGN_CENTER, 0, 66);
+
+    _halo.w_icon     = create_weather_icon(_halo.weather_row);
+    _halo.cond_label = lv_label_create(_halo.weather_row);
+    make_passive(_halo.cond_label);
+    lv_obj_set_style_text_font(_halo.cond_label, &MontserratSemiBold18, 0);
+    lv_obj_set_style_text_letter_space(_halo.cond_label, 1, 0);
+    lv_label_set_text(_halo.cond_label, "--");
+
+    // Bottom 3-zone Atmosphere Dock (Temp · Wind · AQI)
+    _halo.dock = make_plain_box(_halo.page, 280, 40);
+    lv_obj_set_style_radius(_halo.dock, 20, 0);
     lv_obj_set_style_bg_opa(_halo.dock, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(_halo.dock, 1, 0);
-    lv_obj_align(_halo.dock, LV_ALIGN_CENTER, 0, 108);
+    lv_obj_align(_halo.dock, LV_ALIGN_CENTER, 0, 114);
 
-    // Zone 1: Weather icon + Temp
-    lv_obj_t* z1 = make_plain_box(_halo.dock, 92, 42);
+    // Zone 1: Temperature
+    lv_obj_t* z1 = make_plain_box(_halo.dock, 90, 38);
     lv_obj_align(z1, LV_ALIGN_LEFT_MID, 3, 0);
     lv_obj_set_flex_flow(z1, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(z1, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(z1, 4, 0);
 
-    _halo.w_icon     = create_weather_icon(z1);
     _halo.temp_label = lv_label_create(z1);
     make_passive(_halo.temp_label);
     lv_obj_set_style_text_font(_halo.temp_label, &lv_font_montserrat_16, 0);
@@ -567,10 +580,10 @@ void ClockFacesView::init_echo_halo()
 
     _halo.div1 = make_plain_box(_halo.dock, 1, 16);
     lv_obj_set_style_bg_opa(_halo.div1, LV_OPA_COVER, 0);
-    lv_obj_align(_halo.div1, LV_ALIGN_CENTER, -46, 0);
+    lv_obj_align(_halo.div1, LV_ALIGN_CENTER, -45, 0);
 
     // Zone 2: Wind icon + Wind dir/level
-    lv_obj_t* z2 = make_plain_box(_halo.dock, 92, 42);
+    lv_obj_t* z2 = make_plain_box(_halo.dock, 90, 38);
     lv_obj_align(z2, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_flex_flow(z2, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(z2, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -584,10 +597,10 @@ void ClockFacesView::init_echo_halo()
 
     _halo.div2 = make_plain_box(_halo.dock, 1, 16);
     lv_obj_set_style_bg_opa(_halo.div2, LV_OPA_COVER, 0);
-    lv_obj_align(_halo.div2, LV_ALIGN_CENTER, 46, 0);
+    lv_obj_align(_halo.div2, LV_ALIGN_CENTER, 45, 0);
 
     // Zone 3: AQI jewel + AQI value
-    lv_obj_t* z3 = make_plain_box(_halo.dock, 92, 42);
+    lv_obj_t* z3 = make_plain_box(_halo.dock, 90, 38);
     lv_obj_align(z3, LV_ALIGN_RIGHT_MID, -3, 0);
     lv_obj_set_flex_flow(z3, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(z3, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -700,6 +713,7 @@ void ClockFacesView::applyTheme()
     lv_obj_set_style_text_color(_halo.hour_label, lv_color_hex(halo_hour_col), 0);
     lv_obj_set_style_text_color(_halo.colon_label, lv_color_hex(halo_colon_col), 0);
     lv_obj_set_style_text_color(_halo.min_label, lv_color_hex(halo_min_col), 0);
+    lv_obj_set_style_text_color(_halo.cond_label, lv_color_hex(halo_temp_col), 0);
 
     lv_obj_set_style_bg_color(_halo.dock, lv_color_hex(halo_dock_bg), 0);
     lv_obj_set_style_border_color(_halo.dock, lv_color_hex(halo_dock_border), 0);
@@ -890,6 +904,8 @@ void ClockFacesView::update_echo_halo(const TimeHms& t, const DateYmd& d, int wd
                           fmt::format("{}  /  {} {:02d}", kWeekShort[wday], kMonthShort[m_idx], d.day).c_str());
 
         update_weather_icon(_halo.w_icon, w.valid ? w.condition : "Clear", is_light);
+        lv_label_set_text(_halo.cond_label,
+                          (w.valid && !w.condition.empty()) ? w.condition.c_str() : "--");
         lv_label_set_text(_halo.temp_label,
                           (w.valid && !w.tempDisplay.empty()) ? w.tempDisplay.c_str() : "--\xC2\xB0" "C");
 
