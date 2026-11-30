@@ -82,13 +82,16 @@ void AppGemini::toggleWebConfig()
 
 void AppGemini::onRunning()
 {
-    // Auto-close when screen sleeps if idle to save power and prevent background network teardown crashes
-    if (GetHAL().isScreenSleeping() && !_is_talking_active && !GetHAL().isAudioPlaying()) {
-        const bool web_active = _web_server && _web_server->isRunning();
-        if (!web_active) {
-            close();
-            return;
+    // Pause UI and input handling while screen is sleeping, keeping the app open so wake returns here
+    if (GetHAL().isScreenSleeping()) {
+        if (_is_talking_active) {
+            _is_talking_active = false;
+            _talk_release_ms   = 0;
+            if (_client) {
+                _client->setPttTalking(false);
+            }
         }
+        return;
     }
 
     // GoHome: KeyManager GoHome event (Hold Button A to return home)

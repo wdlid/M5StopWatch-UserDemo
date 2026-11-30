@@ -107,6 +107,9 @@ private:
     bool _pattern_pressed       = false;
     bool _is_user_transcript    = false;
     bool _was_recording         = false;
+    bool _transcript_auto_hidden = false;
+    std::string _last_transcript_text;
+    uint32_t _transcript_change_ms = 0;
 
     float _audio_level       = 0.0f;
     float _smooth_level      = 0.0f;

@@ -272,12 +272,36 @@ const char GEMINI_CONFIG_HTML[] = R"rawliteral(<!DOCTYPE html>
     <div class="form-group">
       <label>合成音色 (Voice Timbre)</label>
       <select id="voice">
-        <option value="Leda">Leda (亲切自然女声 - 推荐)</option>
-        <option value="Aoede">Aoede (温柔知性女声)</option>
-        <option value="Puck">Puck (活泼清朗男声)</option>
-        <option value="Kore">Kore (端庄成熟女声)</option>
-        <option value="Charon">Charon (深沉稳重男声)</option>
-        <option value="Fenrir">Fenrir (磁性质感男声)</option>
+        <option value="Leda">Leda (亲切自然 - 推荐)</option>
+        <option value="Zephyr">Zephyr (明快清亮)</option>
+        <option value="Puck">Puck (活泼清朗)</option>
+        <option value="Charon">Charon (深沉稳重)</option>
+        <option value="Kore">Kore (端庄成熟)</option>
+        <option value="Fenrir">Fenrir (磁性质感)</option>
+        <option value="Orus">Orus (坚定沉稳)</option>
+        <option value="Aoede">Aoede (温柔知性)</option>
+        <option value="Callirrhoe">Callirrhoe (随和轻松)</option>
+        <option value="Autonoe">Autonoe (明亮爽朗)</option>
+        <option value="Enceladus">Enceladus (轻柔气声)</option>
+        <option value="Iapetus">Iapetus (清晰通透)</option>
+        <option value="Umbriel">Umbriel (温和舒缓)</option>
+        <option value="Algieba">Algieba (顺滑流畅)</option>
+        <option value="Despina">Despina (柔滑悦耳)</option>
+        <option value="Erinome">Erinome (清澈明晰)</option>
+        <option value="Algenib">Algenib (低沉沙哑)</option>
+        <option value="Rasalgethi">Rasalgethi (知性沉稳)</option>
+        <option value="Laomedeia">Laomedeia (轻快昂扬)</option>
+        <option value="Achernar">Achernar (柔和温润)</option>
+        <option value="Alnilam">Alnilam (稳健有力)</option>
+        <option value="Schedar">Schedar (平和均匀)</option>
+        <option value="Gacrux">Gacrux (成熟大气)</option>
+        <option value="Pulcherrima">Pulcherrima (直率明快)</option>
+        <option value="Achird">Achird (友好亲和)</option>
+        <option value="Zubenelgenubi">Zubenelgenubi (自然随性)</option>
+        <option value="Vindemiatrix">Vindemiatrix (轻柔温婉)</option>
+        <option value="Sadachbia">Sadachbia (生动活泼)</option>
+        <option value="Sadaltager">Sadaltager (博学沉稳)</option>
+        <option value="Sulafat">Sulafat (温暖治愈)</option>
       </select>
     </div>
 

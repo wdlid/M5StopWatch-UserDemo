@@ -95,69 +95,48 @@ private:
 
 namespace status_bar_view {
 
-constexpr uint32_t _brightness_accent = 0x9C661F;  // Warm amber/ochre
-constexpr uint32_t _volume_accent     = 0x1F6E58;  // Deep forest teal
-constexpr uint32_t _theme_accent      = 0x4A6FA5;  // Slate blue
+constexpr uint32_t _brightness_dark  = 0xF5B041;  // Warm sunlit amber
+constexpr uint32_t _brightness_light = 0xF59E0B;
+constexpr uint32_t _volume_dark      = 0x38BDF8;  // Crisp sky cyan
+constexpr uint32_t _volume_light     = 0x0EA5E9;
 
-class QuickSettingRow {
+class QuickSliderPill {
 public:
-    QuickSettingRow(lv_obj_t* parent, int y, const char* symbol, const char* title, int minVal, int maxVal,
-                    uint32_t accentColor, std::function<void(int, bool)> onChanged)
-        : _accent_color(accentColor), _on_changed(std::move(onChanged))
+    QuickSliderPill(lv_obj_t* parent, int y, const char* symbol, int minVal, int maxVal, uint32_t darkAccent,
+                    uint32_t lightAccent, std::function<void(int, bool)> onChanged)
+        : _dark_accent(darkAccent), _light_accent(lightAccent), _on_changed(std::move(onChanged))
     {
-        auto& theme = GetHAL().getTheme();
-
-        _box = std::make_unique<Container>(parent);
-        _box->setSize(298, 76);
-        _box->align(LV_ALIGN_TOP_MID, 0, y);
-        _box->setRadius(16);
-        _box->setBgColor(lv_color_hex(theme.background));
-        _box->setBgOpa(LV_OPA_COVER);
-        _box->setBorderWidth(1);
-        _box->setBorderColor(lv_color_hex(theme.border));
-        _box->setPaddingAll(0);
-        _box->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-
-        _icon = std::make_unique<Label>(_box->get());
-        _icon->setText(symbol);
-        _icon->setTextFont(&lv_font_montserrat_20);
-        _icon->setTextColor(lv_color_hex(accentColor));
-        _icon->align(LV_ALIGN_TOP_LEFT, 14, 10);
-
-        _title = std::make_unique<Label>(_box->get());
-        _title->setText(title);
-        _title->setTextFont(&MontserratSemiBold18);
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _title->align(LV_ALIGN_TOP_LEFT, 42, 10);
-
-        _value_label = std::make_unique<Label>(_box->get());
-        _value_label->setText("0%");
-        _value_label->setTextFont(&MontserratSemiBold18);
-        _value_label->setTextColor(lv_color_hex(accentColor));
-        _value_label->align(LV_ALIGN_TOP_RIGHT, -14, 10);
-
-        _slider = std::make_unique<Slider>(_box->get());
-        _slider->setSize(266, 8);
-        _slider->align(LV_ALIGN_BOTTOM_MID, 0, -15);
+        _slider = std::make_unique<Slider>(parent);
+        _slider->setSize(280, 56);
+        _slider->align(LV_ALIGN_TOP_MID, 0, y);
         _slider->setRange(minVal, maxVal, false);
-        _slider->setBgColor(lv_color_hex(theme.border), LV_PART_MAIN);
         _slider->setBgOpa(LV_OPA_COVER, LV_PART_MAIN);
         _slider->setBorderWidth(0, LV_PART_MAIN);
         _slider->setRadius(LV_RADIUS_CIRCLE, LV_PART_MAIN);
 
-        _slider->setBgColor(lv_color_hex(accentColor), LV_PART_INDICATOR);
         _slider->setBgOpa(LV_OPA_COVER, LV_PART_INDICATOR);
         _slider->setBorderWidth(0, LV_PART_INDICATOR);
         _slider->setRadius(LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
 
-        lv_obj_set_style_bg_color(_slider->get(), lv_color_hex(theme.cardBackground), LV_PART_KNOB);
-        lv_obj_set_style_bg_opa(_slider->get(), LV_OPA_COVER, LV_PART_KNOB);
-        lv_obj_set_style_border_width(_slider->get(), 2, LV_PART_KNOB);
-        lv_obj_set_style_border_color(_slider->get(), lv_color_hex(accentColor), LV_PART_KNOB);
-        lv_obj_set_style_radius(_slider->get(), LV_RADIUS_CIRCLE, LV_PART_KNOB);
-        lv_obj_set_style_pad_all(_slider->get(), 5, LV_PART_KNOB);
-        // Expand touch hit area around the 8px slider track for reliable finger dragging
-        lv_obj_set_ext_click_area(_slider->get(), 18);
+        // Hide knob for clean iOS/WatchOS-style pill bar
+        lv_obj_set_style_bg_opa(_slider->get(), LV_OPA_TRANSP, LV_PART_KNOB);
+        lv_obj_set_style_border_width(_slider->get(), 0, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(_slider->get(), 0, LV_PART_KNOB);
+        lv_obj_set_ext_click_area(_slider->get(), 10);
+
+        _icon = std::make_unique<Label>(_slider->get());
+        _icon->setText(symbol);
+        _icon->setTextFont(&lv_font_montserrat_20);
+        _icon->align(LV_ALIGN_LEFT_MID, 20, 0);
+        _icon->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+
+        _value_label = std::make_unique<Label>(_slider->get());
+        _value_label->setText("0%");
+        _value_label->setTextFont(&MontserratSemiBold18);
+        _value_label->align(LV_ALIGN_RIGHT_MID, -20, 0);
+        _value_label->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+
+        applyTheme();
 
         _slider->onValueChanged().connect([this](int32_t val) {
             if (_syncing) {
@@ -172,7 +151,7 @@ public:
         lv_obj_add_event_cb(
             _slider->get(),
             [](lv_event_t* e) {
-                auto* self = static_cast<QuickSettingRow*>(lv_event_get_user_data(e));
+                auto* self = static_cast<QuickSliderPill*>(lv_event_get_user_data(e));
                 if (self && self->_on_changed) {
                     int val = lv_slider_get_value(self->_slider->get());
                     self->_on_changed(val, true);
@@ -191,13 +170,15 @@ public:
 
     void applyTheme()
     {
-        auto& theme = GetHAL().getTheme();
-        _box->setBgColor(lv_color_hex(theme.background));
-        _box->setBorderColor(lv_color_hex(theme.border));
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _slider->setBgColor(lv_color_hex(theme.border), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(_slider->get(), lv_color_hex(theme.cardBackground), LV_PART_KNOB);
-        lv_obj_set_style_border_color(_slider->get(), lv_color_hex(_accent_color), LV_PART_KNOB);
+        const bool is_light = (GetHAL().getThemeMode() == Hal::ThemeMode::Light);
+        const uint32_t track_col  = is_light ? 0xE2E8F0 : 0x222730;
+        const uint32_t accent_col = is_light ? _light_accent : _dark_accent;
+        const uint32_t fg_col     = is_light ? 0x1E293B : 0xFFFFFF;
+
+        _slider->setBgColor(lv_color_hex(track_col), LV_PART_MAIN);
+        _slider->setBgColor(lv_color_hex(accent_col), LV_PART_INDICATOR);
+        _icon->setTextColor(lv_color_hex(fg_col));
+        _value_label->setTextColor(lv_color_hex(fg_col));
     }
 
     bool isSliderPressed() const
@@ -211,201 +192,137 @@ private:
         _value_label->setText(fmt::format("{}%", val));
     }
 
-    uint32_t _accent_color = 0;
-    std::unique_ptr<Container> _box;
-    std::unique_ptr<Label> _icon;
-    std::unique_ptr<Label> _title;
-    std::unique_ptr<Label> _value_label;
+    uint32_t _dark_accent  = 0;
+    uint32_t _light_accent = 0;
     std::unique_ptr<Slider> _slider;
+    std::unique_ptr<Label> _icon;
+    std::unique_ptr<Label> _value_label;
     std::function<void(int, bool)> _on_changed;
     bool _syncing = false;
 };
 
-class QuickThemeRow {
+class QuickThemePill {
 public:
-    QuickThemeRow(lv_obj_t* parent, int y, std::function<void(Hal::ThemeMode)> onChanged)
+    QuickThemePill(lv_obj_t* parent, int y, std::function<void(Hal::ThemeMode)> onChanged)
         : _on_changed(std::move(onChanged))
     {
-        auto& theme = GetHAL().getTheme();
+        _btn = std::make_unique<Container>(parent);
+        _btn->setSize(164, 48);
+        _btn->align(LV_ALIGN_TOP_MID, 0, y);
+        _btn->setRadius(LV_RADIUS_CIRCLE);
+        _btn->setBgOpa(LV_OPA_COVER);
+        _btn->setBorderWidth(1);
+        _btn->setPaddingAll(0);
+        _btn->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_flex_flow(_btn->get(), LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(_btn->get(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(_btn->get(), 10, 0);
 
-        _box = std::make_unique<Container>(parent);
-        _box->setSize(298, 54);
-        _box->align(LV_ALIGN_TOP_MID, 0, y);
-        _box->setRadius(16);
-        _box->setBgColor(lv_color_hex(theme.background));
-        _box->setBgOpa(LV_OPA_COVER);
-        _box->setBorderWidth(1);
-        _box->setBorderColor(lv_color_hex(theme.border));
-        _box->setPaddingAll(0);
-        _box->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-
-        _icon = std::make_unique<Label>(_box->get());
+        _icon = std::make_unique<Label>(_btn->get());
         _icon->setText(LV_SYMBOL_TINT);
         _icon->setTextFont(&lv_font_montserrat_20);
-        _icon->setTextColor(lv_color_hex(_theme_accent));
-        _icon->align(LV_ALIGN_LEFT_MID, 14, 0);
         _icon->removeFlag(LV_OBJ_FLAG_CLICKABLE);
 
-        _title = std::make_unique<Label>(_box->get());
-        _title->setText("Theme");
-        _title->setTextFont(&MontserratSemiBold18);
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _title->align(LV_ALIGN_LEFT_MID, 42, 0);
-        _title->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+        _label = std::make_unique<Label>(_btn->get());
+        _label->setText("Dark");
+        _label->setTextFont(&MontserratSemiBold18);
+        _label->removeFlag(LV_OBJ_FLAG_CLICKABLE);
 
-        _mode_label = std::make_unique<Label>(_box->get());
-        _mode_label->setText("Dark");
-        _mode_label->setTextFont(&MontserratSemiBold16);
-        _mode_label->setTextColor(lv_color_hex(theme.textSecondary));
-        _mode_label->align(LV_ALIGN_RIGHT_MID, -68, 0);
-        _mode_label->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+        applyTheme();
 
-        _switch = std::make_unique<Switch>(_box->get());
-        _switch->setSize(46, 26);
-        _switch->align(LV_ALIGN_RIGHT_MID, -14, 0);
-        _switch->setBgColor(lv_color_hex(theme.border), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(_switch->get(), lv_color_hex(_theme_accent),
-                                  static_cast<lv_style_selector_t>(LV_PART_INDICATOR) | LV_STATE_CHECKED);
-        lv_obj_set_ext_click_area(_switch->get(), 14);
-
-        _switch->onValueChanged().connect([this](bool isLight) {
-            if (_syncing) {
-                return;
-            }
-            Hal::ThemeMode mode = isLight ? Hal::ThemeMode::Light : Hal::ThemeMode::Dark;
-            updateLabel(mode);
+        _btn->onClick().connect([this]() {
+            Hal::ThemeMode next =
+                (GetHAL().getThemeMode() == Hal::ThemeMode::Light) ? Hal::ThemeMode::Dark : Hal::ThemeMode::Light;
+            setTheme(next);
             if (_on_changed) {
-                _on_changed(mode);
-            }
-        });
-
-        // Tapping anywhere on the row also toggles the theme
-        _box->onClick().connect([this]() {
-            bool next_light     = !_switch->getValue();
-            Hal::ThemeMode mode = next_light ? Hal::ThemeMode::Light : Hal::ThemeMode::Dark;
-            setTheme(mode);
-            if (_on_changed) {
-                _on_changed(mode);
+                _on_changed(next);
             }
         });
     }
 
     void setTheme(Hal::ThemeMode mode)
     {
-        _syncing = true;
-        _switch->setValue(mode == Hal::ThemeMode::Light);
-        _syncing = false;
-        updateLabel(mode);
+        _label->setText(mode == Hal::ThemeMode::Light ? "Light" : "Dark");
     }
 
     void applyTheme()
     {
-        auto& theme = GetHAL().getTheme();
-        _box->setBgColor(lv_color_hex(theme.background));
-        _box->setBorderColor(lv_color_hex(theme.border));
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _mode_label->setTextColor(lv_color_hex(theme.textSecondary));
-        _switch->setBgColor(lv_color_hex(theme.border), LV_PART_MAIN);
+        const bool is_light    = (GetHAL().getThemeMode() == Hal::ThemeMode::Light);
+        const uint32_t bg      = is_light ? 0xFFFFFF : 0x222730;
+        const uint32_t pressed = is_light ? 0xE2E8F0 : 0x303744;
+        const uint32_t border  = is_light ? 0xCBD5E1 : 0x353D4B;
+        const uint32_t fg      = is_light ? 0x1E293B : 0xF8FAFC;
+        const uint32_t accent  = is_light ? 0x6366F1 : 0x818CF8;
+
+        _btn->setBgColor(lv_color_hex(bg));
+        lv_obj_set_style_bg_color(_btn->get(), lv_color_hex(pressed), LV_STATE_PRESSED);
+        _btn->setBorderColor(lv_color_hex(border));
+        _icon->setTextColor(lv_color_hex(accent));
+        _label->setTextColor(lv_color_hex(fg));
     }
 
 private:
-    void updateLabel(Hal::ThemeMode mode)
-    {
-        _mode_label->setText(mode == Hal::ThemeMode::Light ? "Light" : "Dark");
-    }
-
-    std::unique_ptr<Container> _box;
+    std::unique_ptr<Container> _btn;
     std::unique_ptr<Label> _icon;
-    std::unique_ptr<Label> _title;
-    std::unique_ptr<Label> _mode_label;
-    std::unique_ptr<Switch> _switch;
+    std::unique_ptr<Label> _label;
     std::function<void(Hal::ThemeMode)> _on_changed;
-    bool _syncing = false;
 };
 
 class StatusBarView {
 public:
     StatusBarView(lv_obj_t* parent, uint32_t /*colorSecondary*/, uint32_t /*colorPrimary*/)
     {
-        auto& theme = GetHAL().getTheme();
-        bool is_light = (GetHAL().getThemeMode() == Hal::ThemeMode::Light);
-        _last_theme   = GetHAL().getThemeMode();
+        _last_theme = GetHAL().getThemeMode();
 
-        // Full-screen dimmed backdrop
+        // Full-screen dimmed backdrop (tap outside to dismiss)
         _backdrop = std::make_unique<Container>(parent);
         _backdrop->setSize(466, 466);
         _backdrop->align(LV_ALIGN_CENTER, 0, 0);
         _backdrop->setRadius(0);
         _backdrop->setBorderWidth(0);
         _backdrop->setPaddingAll(0);
-        _backdrop->setBgColor(lv_color_hex(is_light ? 0x5E584A : 0x000000));
-        _backdrop->setBgOpa(LV_OPA_60);
+        _backdrop->setBgOpa(LV_OPA_80);
         _backdrop->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
         _backdrop->onClick().connect([this]() { hide(); });
 
-        // Quick Settings card
+        // Borderless floating control stack centered in the circular dial
         _card = std::make_unique<Container>(_backdrop->get());
-        _card->setSize(336, 322);
+        _card->setSize(300, 232);
         _card->align(LV_ALIGN_CENTER, 0, _pos_y_show);
-        _card->setRadius(24);
-        _card->setBgColor(lv_color_hex(theme.cardBackground));
-        _card->setBgOpa(LV_OPA_COVER);
-        _card->setBorderWidth(1);
-        _card->setBorderColor(lv_color_hex(theme.border));
+        _card->setRadius(0);
+        _card->setBgOpa(LV_OPA_TRANSP);
+        _card->setBorderWidth(0);
         _card->setPaddingAll(0);
         _card->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-        // Stop clicks on card from bubbling to backdrop
-        _card->removeFlag(LV_OBJ_FLAG_EVENT_BUBBLE);
+        _card->removeFlag(LV_OBJ_FLAG_CLICKABLE);
 
-        // Top handle pill inside card
-        _handle = std::make_unique<Container>(_card->get());
-        _handle->setSize(36, 4);
-        _handle->align(LV_ALIGN_TOP_MID, 0, 12);
-        _handle->setRadius(2);
-        _handle->setBorderWidth(0);
-        _handle->setBgColor(lv_color_hex(theme.textMuted));
-        _handle->setBgOpa(LV_OPA_COVER);
-        _handle->removeFlag(LV_OBJ_FLAG_CLICKABLE);
-
-        // Card title
-        _title = std::make_unique<Label>(_card->get());
-        _title->setText("Quick Settings");
-        _title->setTextFont(&MontserratSemiBold22);
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _title->align(LV_ALIGN_TOP_MID, 0, 22);
-
-        // Brightness row (5% - 100%)
-        _brightness_row = std::make_unique<QuickSettingRow>(
-            _card->get(), 58, LV_SYMBOL_EYE_OPEN, "Brightness", 5, 100, _brightness_accent,
+        // Brightness pill slider (5% - 100%)
+        _brightness_row = std::make_unique<QuickSliderPill>(
+            _card->get(), 0, LV_SYMBOL_EYE_OPEN, 5, 100, _brightness_dark, _brightness_light,
             [](int val, bool save) { GetHAL().setBackLightBrightness(val, save); });
 
-        // Volume row (0% - 100%)
-        _volume_row = std::make_unique<QuickSettingRow>(
-            _card->get(), 142, LV_SYMBOL_VOLUME_MAX, "Volume", 0, 100, _volume_accent,
+        // Volume pill slider (0% - 100%)
+        _volume_row = std::make_unique<QuickSliderPill>(
+            _card->get(), 72, LV_SYMBOL_VOLUME_MAX, 0, 100, _volume_dark, _volume_light,
             [](int val, bool save) { GetHAL().setSpeakerVolume(val, save); });
 
-        // Theme row (Dark / Light)
-        _theme_row = std::make_unique<QuickThemeRow>(_card->get(), 226, [this](Hal::ThemeMode mode) {
+        // Theme toggle pill (Dark / Light)
+        _theme_row = std::make_unique<QuickThemePill>(_card->get(), 148, [this](Hal::ThemeMode mode) {
             GetHAL().setThemeMode(mode, true);
             applyTheme();
         });
 
-        // Bottom close hint button
-        _close_hint = std::make_unique<Container>(_card->get());
-        _close_hint->setSize(220, 32);
-        _close_hint->align(LV_ALIGN_BOTTOM_MID, 0, -6);
-        _close_hint->setBgOpa(0);
-        _close_hint->setBorderWidth(0);
-        _close_hint->setPaddingAll(0);
-        _close_hint->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_ext_click_area(_close_hint->get(), 8);
-        _close_hint->onClick().connect([this]() { hide(); });
+        // Minimal bottom handle pill (tap or swipe up to close)
+        _handle = std::make_unique<Container>(_card->get());
+        _handle->setSize(48, 5);
+        _handle->align(LV_ALIGN_BOTTOM_MID, 0, -4);
+        _handle->setRadius(LV_RADIUS_CIRCLE);
+        _handle->setBorderWidth(0);
+        _handle->setBgOpa(LV_OPA_70);
+        lv_obj_set_ext_click_area(_handle->get(), 16);
+        _handle->onClick().connect([this]() { hide(); });
 
-        _close_label = std::make_unique<Label>(_close_hint->get());
-        _close_label->setText(LV_SYMBOL_UP "  Swipe up to close");
-        _close_label->setTextFont(&MontserratSemiBold16);
-        _close_label->setTextColor(lv_color_hex(theme.textSecondary));
-        _close_label->align(LV_ALIGN_CENTER, 0, 0);
+        applyTheme();
 
         _backdrop->setHidden(true);
         _is_hidden = true;
@@ -465,17 +382,12 @@ public:
 private:
     void applyTheme()
     {
-        const auto mode   = GetHAL().getThemeMode();
-        const auto& theme = GetHAL().getTheme();
-        const bool light  = (mode == Hal::ThemeMode::Light);
-        _last_theme       = mode;
+        const auto mode  = GetHAL().getThemeMode();
+        const bool light = (mode == Hal::ThemeMode::Light);
+        _last_theme      = mode;
 
-        _backdrop->setBgColor(lv_color_hex(light ? 0x5E584A : 0x000000));
-        _card->setBgColor(lv_color_hex(theme.cardBackground));
-        _card->setBorderColor(lv_color_hex(theme.border));
-        _handle->setBgColor(lv_color_hex(theme.textMuted));
-        _title->setTextColor(lv_color_hex(theme.textPrimary));
-        _close_label->setTextColor(lv_color_hex(theme.textSecondary));
+        _backdrop->setBgColor(lv_color_hex(light ? 0xF1F5F9 : 0x05070A));
+        _handle->setBgColor(lv_color_hex(light ? 0x64748B : 0x94A3B8));
 
         if (_brightness_row) {
             _brightness_row->applyTheme();
@@ -488,18 +400,15 @@ private:
         }
     }
 
-    const int _pos_y_show = 4;
-    const int _pos_y_hide = -380;
+    const int _pos_y_show = 8;
+    const int _pos_y_hide = -360;
 
     std::unique_ptr<Container> _backdrop;
     std::unique_ptr<Container> _card;
     std::unique_ptr<Container> _handle;
-    std::unique_ptr<Label> _title;
-    std::unique_ptr<QuickSettingRow> _brightness_row;
-    std::unique_ptr<QuickSettingRow> _volume_row;
-    std::unique_ptr<QuickThemeRow> _theme_row;
-    std::unique_ptr<Container> _close_hint;
-    std::unique_ptr<Label> _close_label;
+    std::unique_ptr<QuickSliderPill> _brightness_row;
+    std::unique_ptr<QuickSliderPill> _volume_row;
+    std::unique_ptr<QuickThemePill> _theme_row;
 
     Hal::ThemeMode _last_theme = Hal::ThemeMode::Dark;
     AnimateValue _pos_y_anim;

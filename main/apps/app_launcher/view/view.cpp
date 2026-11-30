@@ -295,15 +295,22 @@ void LauncherView::init(std::vector<mooncake::AppProps_t> appProps)
     _status_bar->setBorderWidth(0);
     _status_bar->setPaddingAll(0);
     _status_bar->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
+    _status_bar->removeFlag(LV_OBJ_FLAG_CLICKABLE);
     _status_bar->addFlag(LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
-    _status_bar->onClick().connect([this]() {
+
+    auto handle_status_pill_click = [this]() {
         if (_pager && lv_obj_is_scrolling(_pager->get())) {
             return;
+        }
+        if (auto* indev = lv_indev_active()) {
+            if (lv_indev_get_scroll_obj(indev) != nullptr) {
+                return;
+            }
         }
         if (onStatusBarClicked) {
             onStatusBarClicked();
         }
-    });
+    };
 
     // Left symmetrical capsule: Wi-Fi icon + compact state ("On" / "..." / "AP" / "Off")
     _wifi_pill = std::make_unique<Container>(_status_bar->get());
@@ -316,7 +323,8 @@ void LauncherView::init(std::vector<mooncake::AppProps_t> appProps)
     _wifi_pill->setBorderColor(lv_color_hex(border_col));
     _wifi_pill->setPaddingAll(0);
     _wifi_pill->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-    _wifi_pill->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+    _wifi_pill->addFlag(LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    _wifi_pill->onClick().connect(handle_status_pill_click);
     lv_obj_set_flex_flow(_wifi_pill->get(), LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(_wifi_pill->get(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(_wifi_pill->get(), 5, 0);
@@ -346,7 +354,8 @@ void LauncherView::init(std::vector<mooncake::AppProps_t> appProps)
     _bat_pill->setBorderColor(lv_color_hex(border_col));
     _bat_pill->setPaddingAll(0);
     _bat_pill->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
-    _bat_pill->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+    _bat_pill->addFlag(LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    _bat_pill->onClick().connect(handle_status_pill_click);
     lv_obj_set_flex_flow(_bat_pill->get(), LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(_bat_pill->get(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(_bat_pill->get(), 4, 0);
@@ -528,6 +537,13 @@ void LauncherView::scrollToClock(bool anim)
     }
 }
 
+void LauncherView::scrollToDesktop(bool anim)
+{
+    if (_pager) {
+        lv_obj_scroll_to_x(_pager->get(), 466, anim ? LV_ANIM_ON : LV_ANIM_OFF);
+    }
+}
+
 void LauncherView::pollInput()
 {
     if (_key_manager) {
@@ -555,13 +571,11 @@ void LauncherView::update()
             }
             break;
         case input::KeyEvent::GoPrevious:
-            if (isOnClockPage() && _clock_faces) {
-                _clock_faces->prevFace();
-            }
-            break;
         case input::KeyEvent::GoNext:
-            if (isOnClockPage() && _clock_faces) {
-                _clock_faces->nextFace();
+            if (isOnClockPage()) {
+                scrollToDesktop(true);
+            } else {
+                scrollToClock(true);
             }
             break;
         default:

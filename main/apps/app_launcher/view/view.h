@@ -36,6 +36,7 @@ public:
 
     bool isOnClockPage() const;
     void scrollToClock(bool anim = true);
+    void scrollToDesktop(bool anim = true);
 
 private:
     std::unique_ptr<uitk::lvgl_cpp::Container> _panel;

@@ -389,7 +389,7 @@ void GeminiView::setState(gemini::SessionState state, bool isTalking, bool webCo
         _status_label->setHidden(_web_config_active);
     }
     if (_transcript_label) {
-        _transcript_label->setHidden(_web_config_active);
+        _transcript_label->setHidden(_web_config_active || _transcript_auto_hidden);
     }
     if (_web_box) {
         _web_box->setHidden(!_web_config_active);
@@ -417,17 +417,25 @@ void GeminiView::setTranscriptText(const std::string& userText, const std::strin
         return;
     }
 
-    const auto& theme = GetHAL().getTheme();
-    if (!modelText.empty()) {
-        _is_user_transcript = false;
-        _transcript_label->setTextColor(lv_color_hex(theme.textPrimary));
-        _transcript_label->setText(modelText);
-    } else if (!userText.empty()) {
-        _is_user_transcript = true;
-        _transcript_label->setTextColor(lv_color_hex(theme.accent));
-        _transcript_label->setText(userText);
-    } else {
-        _transcript_label->setText("");
+    const bool is_model           = !modelText.empty();
+    const std::string& next_text  = is_model ? modelText : userText;
+    const bool next_is_user       = !is_model && !userText.empty();
+
+    if (next_text != _last_transcript_text || next_is_user != _is_user_transcript) {
+        _last_transcript_text   = next_text;
+        _is_user_transcript     = next_is_user;
+        _transcript_change_ms   = GetHAL().millis();
+        _transcript_auto_hidden = false;
+
+        const auto& theme = GetHAL().getTheme();
+        if (!next_text.empty()) {
+            _transcript_label->setTextColor(lv_color_hex(_is_user_transcript ? theme.accent : theme.textPrimary));
+            _transcript_label->setText(next_text);
+            _transcript_label->setHidden(false);
+        } else {
+            _transcript_label->setText("");
+            _transcript_label->setHidden(true);
+        }
     }
 }
 
@@ -477,6 +485,19 @@ void GeminiView::stepAnimation()
 
     if (GetHAL().getThemeMode() != _last_theme) {
         applyTheme();
+    }
+
+    // Auto-hide transcript after 10s of inactivity once AI finishes speaking
+    if (!_web_config_active && !_last_transcript_text.empty() && !_transcript_auto_hidden) {
+        const uint32_t now_ms = GetHAL().millis();
+        if (_state == gemini::SessionState::Speaking || _is_talking) {
+            _transcript_change_ms = now_ms;
+        } else if (now_ms - _transcript_change_ms >= 10000U) {
+            _transcript_auto_hidden = true;
+            if (_transcript_label) {
+                _transcript_label->setHidden(true);
+            }
+        }
     }
 
     float level_rate = (_audio_level > _smooth_level) ? 14.0f : 6.0f;

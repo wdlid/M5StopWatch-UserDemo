@@ -600,7 +600,11 @@ void GeminiLiveClient::taskLoop()
         // Ensure Wi-Fi is connected and screen is awake
         auto wifi = GetHAL().getWifiStatus();
         if (!wifi.connected || GetHAL().isScreenSleeping()) {
-            _state = SessionState::Error;
+            if (_ws.isConnected()) {
+                _ws.disconnect();
+            }
+            _setup_complete = false;
+            _state          = GetHAL().isScreenSleeping() ? SessionState::Disconnected : SessionState::Error;
             if (GetHAL().isScreenSleeping()) {
                 setStatusText("Standby (Screen Asleep)");
             } else {
