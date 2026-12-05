@@ -497,7 +497,7 @@ void LauncherView::init(std::vector<mooncake::AppProps_t> appProps)
         if (props.info.icon != nullptr) {
             auto img = std::make_unique<Image>(badge->get());
             img->setSrc(props.info.icon);
-            img->align(LV_ALIGN_CENTER, 0, 0);  // Native 72x72 1:1 raster
+            img->align(LV_ALIGN_CENTER, 0, 0);  // Native 76x76 1:1 raster
             img->removeFlag(LV_OBJ_FLAG_CLICKABLE);
             _icon_images.push_back(std::move(img));
         }

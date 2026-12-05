@@ -1,15 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Soft stopwatch: charcoal body + sky accent -->
-  <rect x="26" y="6" width="12" height="6" rx="2" fill="#3A3530"/>
-  <path d="M32 12v4" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="32" cy="36" r="18" fill="#3A3530"/>
-  <circle cx="32" cy="36" r="14.5" fill="#F7F3EC"/>
-  <!-- Crown button -->
-  <path d="M45.5 20.5l4-4" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="50.2" cy="15.8" r="2.6" fill="#5B8DEF"/>
-  <!-- Hands -->
-  <path d="M32 27v10l6.5 4" stroke="#3A3530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="36" r="2.2" fill="#5B8DEF"/>
-  <!-- Tick marks -->
-  <path d="M32 24.5v2.2M39.5 28.5l-1.5 1.5M41.5 36h-2.2M39.5 43.5l-1.5-1.5M32 47.5v-2.2M24.5 43.5l1.5-1.5M22.5 36h2.2M24.5 28.5l1.5 1.5" stroke="#3A3530" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
+  <!-- Pure Monoline Stopwatch -->
+  <path d="M25.5 6.5H38.5" stroke="#24201C" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M32 6.5V15" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M47 20.5L52 15.5" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="32" cy="36" r="20.5" stroke="#24201C" stroke-width="3.2"/>
+  <path d="M32 22.5A13.5 13.5 0 0 1 44.8 32" stroke="#24201C" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+  <path d="M32 36L41 27" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="32" cy="36" r="2.6" fill="#24201C"/>
 </svg>

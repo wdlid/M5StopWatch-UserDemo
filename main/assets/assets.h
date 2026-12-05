@@ -23,6 +23,21 @@ LV_IMG_DECLARE(icon_gemini);
 LV_IMG_DECLARE(icon_stopwatch);
 LV_IMG_DECLARE(icon_badge);
 
+LV_IMG_DECLARE(icon_setup_display);
+LV_IMG_DECLARE(icon_setup_sound);
+LV_IMG_DECLARE(icon_setup_wifi);
+LV_IMG_DECLARE(icon_setup_datetime);
+LV_IMG_DECLARE(icon_setup_system);
+LV_IMG_DECLARE(icon_setup_timeout);
+LV_IMG_DECLARE(icon_setup_colortemp);
+LV_IMG_DECLARE(icon_setup_eyecare);
+LV_IMG_DECLARE(icon_setup_haptics);
+LV_IMG_DECLARE(icon_setup_settime);
+LV_IMG_DECLARE(icon_setup_setdate);
+LV_IMG_DECLARE(icon_setup_timezone);
+LV_IMG_DECLARE(icon_setup_ota);
+LV_IMG_DECLARE(icon_setup_firmware);
+
 LV_IMG_DECLARE(alarm_icon);
 LV_IMG_DECLARE(go_home_guide);
 LV_IMG_DECLARE(icon_bat_lightning);

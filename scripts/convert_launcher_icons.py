@@ -16,6 +16,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "main/assets/images/src"
+SETUP_SRC = SRC / "setup"
 OUT = ROOT / "main/assets/images"
 
 ICONS = [
@@ -25,6 +26,23 @@ ICONS = [
     "icon_gemini",
     "icon_stopwatch",
     "icon_badge",
+]
+
+SETUP_ICONS = [
+    "icon_setup_display",
+    "icon_setup_sound",
+    "icon_setup_wifi",
+    "icon_setup_datetime",
+    "icon_setup_system",
+    "icon_setup_timeout",
+    "icon_setup_colortemp",
+    "icon_setup_eyecare",
+    "icon_setup_haptics",
+    "icon_setup_settime",
+    "icon_setup_setdate",
+    "icon_setup_timezone",
+    "icon_setup_ota",
+    "icon_setup_firmware",
 ]
 
 
@@ -137,8 +155,10 @@ def render_svg(svg_path: Path, size: int, pad_ratio: float) -> Image.Image:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--size", type=int, default=72)
-    parser.add_argument("--pad", type=float, default=0.03)
+    parser.add_argument("--size", type=int, default=76)
+    parser.add_argument("--pad", type=float, default=0.02)
+    parser.add_argument("--setup-size", type=int, default=26)
+    parser.add_argument("--setup-pad", type=float, default=0.04)
     args = parser.parse_args()
 
     total = 0
@@ -150,6 +170,16 @@ def main() -> None:
         nbytes = write_c(name, args.size, args.size, img.tobytes(), OUT)
         total += nbytes
         print(f"{name}: {nbytes / 1024:.1f} KB flash")
+
+    for name in SETUP_ICONS:
+        svg = SETUP_SRC / f"{name}.svg"
+        if not svg.exists():
+            raise SystemExit(f"missing {svg}")
+        img = render_svg(svg, args.setup_size, args.setup_pad)
+        nbytes = write_c(name, args.setup_size, args.setup_size, img.tobytes(), OUT)
+        total += nbytes
+        print(f"{name}: {nbytes / 1024:.1f} KB flash")
+
     print(f"total: {total / 1024:.1f} KB")
 
 

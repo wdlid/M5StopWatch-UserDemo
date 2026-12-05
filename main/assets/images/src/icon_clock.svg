@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Soft alarm clock: warm charcoal + coral accent -->
-  <circle cx="32" cy="34" r="18" fill="#3A3530"/>
-  <circle cx="32" cy="34" r="14.5" fill="#F7F3EC"/>
-  <!-- Hands -->
-  <path d="M32 23.5v11.5l7 4" stroke="#3A3530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="34" r="2.2" fill="#E07A5F"/>
-  <!-- Bell caps -->
-  <path d="M18 18.5c0-3.2 2.2-6 5.5-6.8" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/>
-  <path d="M46 18.5c0-3.2-2.2-6-5.5-6.8" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="19.5" cy="17.5" r="3.2" fill="#E07A5F"/>
-  <circle cx="44.5" cy="17.5" r="3.2" fill="#E07A5F"/>
-  <!-- Feet -->
-  <path d="M22 50.5l-3 4.5M42 50.5l3 4.5" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Pure Monoline Alarm Clock -->
+  <circle cx="32" cy="34.5" r="19" stroke="#24201C" stroke-width="3.2"/>
+  <path d="M11 16.5C13.5 11.5 18 8.5 23.5 8" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M53 16.5C50.5 11.5 46 8.5 40.5 8" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M19 51L15 56M45 51L49 56" stroke="#24201C" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M32 23.5V34.5L39.5 39" stroke="#24201C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

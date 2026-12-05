@@ -1,17 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Soft settings gear via hub + 8 rounded teeth -->
-  <g transform="translate(32 32)" fill="#3A3530">
-    <circle r="13.5"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(45)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(90)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(135)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(180)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(225)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(270)"/>
-    <rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(315)"/>
-  </g>
-  <circle cx="32" cy="32" r="9.5" fill="#F7F3EC"/>
-  <circle cx="32" cy="32" r="5.8" fill="#3A3530"/>
-  <circle cx="32" cy="32" r="2.8" fill="#E8A87C"/>
+  <!-- Pure Monoline Settings Gear -->
+  <path d="M24.07 14.94Q26.23 13.69 26.82 11.59L27.62 8.78Q28.22 6.68 30.49 6.68L33.51 6.68Q35.78 6.68 36.38 8.78L37.18 11.59Q37.77 13.69 39.93 14.94L42.81 16.60Q44.97 17.84 47.09 17.31L49.92 16.60Q52.03 16.06 53.17 18.03L54.68 20.65Q55.82 22.62 54.30 24.19L52.27 26.28Q50.74 27.84 50.74 30.34L50.74 33.66Q50.74 36.16 52.27 37.72L54.30 39.81Q55.82 41.38 54.68 43.35L53.17 45.97Q52.03 47.94 49.92 47.40L47.09 46.69Q44.97 46.16 42.81 47.40L39.93 49.06Q37.77 50.31 37.18 52.41L36.38 55.22Q35.78 57.32 33.51 57.32L30.49 57.32Q28.22 57.32 27.62 55.22L26.82 52.41Q26.23 50.31 24.07 49.06L21.19 47.40Q19.03 46.16 16.91 46.69L14.08 47.40Q11.97 47.94 10.83 45.97L9.32 43.35Q8.18 41.38 9.70 39.81L11.73 37.72Q13.26 36.16 13.26 33.66L13.26 30.34Q13.26 27.84 11.73 26.28L9.70 24.19Q8.18 22.62 9.32 20.65L10.83 18.03Q11.97 16.06 14.08 16.60L16.91 17.31Q19.03 17.84 21.19 16.60Z"
+    stroke="#24201C" stroke-width="3.1" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="8.2" stroke="#24201C" stroke-width="3.1"/>
 </svg>

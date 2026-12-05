@@ -20,10 +20,11 @@ public:
     struct MenuItem {
         std::string title;
         std::string subtitle;
-        const char* icon     = nullptr;
-        uint32_t accentColor = 0x4AD78C;
-        bool showChevron     = true;
+        const char* icon              = nullptr;
+        uint32_t accentColor          = 0x4AD78C;
+        bool showChevron              = true;
         std::function<void()> onClick;
+        const lv_image_dsc_t* iconImg = nullptr;
     };
 
     struct Config {
@@ -46,6 +47,7 @@ private:
         std::unique_ptr<uitk::lvgl_cpp::Container> card;
         std::unique_ptr<uitk::lvgl_cpp::Container> badge;
         std::unique_ptr<uitk::lvgl_cpp::Label> iconLabel;
+        std::unique_ptr<uitk::lvgl_cpp::Image> iconImage;
         std::unique_ptr<uitk::lvgl_cpp::Label> titleLabel;
         std::unique_ptr<uitk::lvgl_cpp::Label> subtitleLabel;
         std::unique_ptr<uitk::lvgl_cpp::Label> chevronLabel;

@@ -198,12 +198,21 @@ void SelectMenuPage::create_item_row(int y, const MenuItem& item, int itemIdx)
     row.badge->removeFlag(LV_OBJ_FLAG_CLICKABLE);
     row.badge->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
 
-    row.iconLabel = std::make_unique<Label>(row.badge->get());
-    row.iconLabel->setText(item.icon ? item.icon : LV_SYMBOL_SETTINGS);
-    row.iconLabel->setTextFont(&lv_font_montserrat_20);
-    row.iconLabel->setTextColor(lv_color_hex(item.accentColor));
-    row.iconLabel->align(LV_ALIGN_CENTER, 0, 0);
-    row.iconLabel->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+    if (item.iconImg != nullptr) {
+        row.iconImage = std::make_unique<Image>(row.badge->get());
+        row.iconImage->setSrc(item.iconImg);
+        row.iconImage->setImageRecolor(lv_color_hex(item.accentColor));
+        row.iconImage->setImageRecolorOpa(LV_OPA_COVER);
+        row.iconImage->align(LV_ALIGN_CENTER, 0, 0);
+        row.iconImage->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+    } else {
+        row.iconLabel = std::make_unique<Label>(row.badge->get());
+        row.iconLabel->setText(item.icon ? item.icon : LV_SYMBOL_SETTINGS);
+        row.iconLabel->setTextFont(&lv_font_montserrat_20);
+        row.iconLabel->setTextColor(lv_color_hex(item.accentColor));
+        row.iconLabel->align(LV_ALIGN_CENTER, 0, 0);
+        row.iconLabel->removeFlag(LV_OBJ_FLAG_CLICKABLE);
+    }
 
     // Text area
     const int text_x     = 76;

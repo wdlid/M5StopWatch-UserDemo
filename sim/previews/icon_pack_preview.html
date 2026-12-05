@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M5StopWatch · Modern Icon Pack Preview (Apps &amp; Settings)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --screen: 466px;
+      --ui-bg: #0c0f16;
+      --ui-panel: rgba(21, 26, 36, 0.86);
+      --ui-border: rgba(255, 255, 255, 0.09);
+      --ui-text: #edf1f7;
+      --ui-muted: #8f9bb0;
+      --ui-accent: #79b493;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 15% 0%, #232b3e 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 100%, #171e2b 0%, transparent 48%),
+        var(--ui-bg);
+      color: var(--ui-text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 28px 22px 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .page-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .page-header h1 {
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .page-header p {
+      color: var(--ui-muted);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    /* Control Studio Bar */
+    .studio-panel {
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+      border-radius: 20px;
+      padding: 18px 22px;
+      margin-bottom: 34px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .studio-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 18px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7d89a0;
+      margin-right: 4px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #31394b;
+      background: #161b26;
+      color: #c5cedd;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .pill-btn:hover {
+      background: #202736;
+      border-color: #55627b;
+      color: #fff;
+    }
+
+    .pill-btn.active {
+      background: #1d2e26;
+      border-color: #6bc497;
+      color: #b8f1d4;
+      box-shadow: 0 0 0 1px rgba(107, 196, 151, 0.2);
+    }
+
+    .pill-btn.compare-old.active {
+      background: #332224;
+      border-color: #e07a7a;
+      color: #ffd2d2;
+      box-shadow: 0 0 0 1px rgba(224, 122, 122, 0.2);
+    }
+
+    .studio-note {
+      font-size: 12.5px;
+      color: var(--ui-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 11px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .studio-note strong {
+      color: #dce4f2;
+    }
+
+    /* Section Headings */
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 40px 0 22px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .section-header h2 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .section-header p {
+      font-size: 13px;
+      color: var(--ui-muted);
+      margin-top: 4px;
+    }
+
+    /* Watch Gallery */
+    .watch-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 40px 36px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .watch-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .watch-caption {
+      text-align: center;
+    }
+
+    .watch-caption .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .tag.light { background: #3b3120; color: #ffe39e; }
+    .tag.dark  { background: #20273b; color: #b7c8ff; }
+
+    .watch-caption h3 {
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .watch-caption p {
+      font-size: 12.5px;
+      color: var(--ui-muted);
+      margin-top: 3px;
+    }
+
+    /* Watch Hardware Bezel */
+    .watch-shell {
+      position: relative;
+      padding: 20px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #2a2f3b, #14171e);
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.65),
+        inset 0 2px 4px rgba(255, 255, 255, 0.12),
+        inset 0 -4px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .screen {
+      position: relative;
+      width: var(--screen);
+      height: var(--screen);
+      border-radius: 50%;
+      overflow: hidden;
+      user-select: none;
+      font-family: "Montserrat", "Inter", sans-serif;
+    }
+
+    /* Launcher Screen Backgrounds (Matches view.cpp) */
+    .screen.launcher-light {
+      background: linear-gradient(45deg, #00c9ff 0%, #92fe9d 25%, #fc00ff 50%, #00c9ff 100%);
+      --surface: #F7FAFC;
+      --surface-border: #D8E4F0;
+      --text-primary: #1F1C14;
+      --text-secondary: #6B624C;
+      --status-primary: #2B261B;
+      --drag-handle: #F0F7FF;
+      --wifi-ok: #2D6A4F;
+      --bat-fill: #2D6A4F;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+    }
+
+    .screen.launcher-dark {
+      background: #000000;
+      --surface: #1B1F24;
+      --surface-border: #2A3038;
+      --text-primary: #FFFFFF;
+      --text-secondary: #8FA0B0;
+      --status-primary: #385179;
+      --drag-handle: #5A6570;
+      --wifi-ok: #4AD78C;
+      --bat-fill: #2D6A4F;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1);
+    }
+
+    .drag-handle {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--drag-handle);
+    }
+
+    .status-bar {
+      position: absolute;
+      top: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 268px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .status-pill {
+      width: 82px;
+      height: 28px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .status-pill.bat {
+      color: var(--status-primary);
+    }
+
+    .bat-svg {
+      width: 24px;
+      height: 13px;
+    }
+
+    /* Orbital Ring */
+    .orbit-hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 108px;
+      height: 108px;
+      transform: translate(-50%, -50%);
+      border-radius: 54px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      transition: transform 0.18s ease;
+    }
+
+    .orbit-hub-time {
+      font-size: 25px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .orbit-hub-app {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      height: 14px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .orbit-hub.has-hover .orbit-hub-app {
+      opacity: 1;
+    }
+
+    .orbit-badge {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 86px;
+      height: 86px;
+      margin: -43px 0 0 -43px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .orbit-badge:hover {
+      filter: brightness(1.03);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+    }
+
+    .orbit-badge:active {
+      background: var(--badge-pressed) !important;
+      transform: translate(var(--tx), var(--ty)) scale(0.94) !important;
+    }
+
+    .orbit-badge svg {
+      width: 72px;
+      height: 72px;
+      display: block;
+    }
+
+    /* Settings Screen (Matches hal_display.cpp + app_setup/view/view.cpp) */
+    .screen.setup-light {
+      background: #F7E9B8;
+      --setup-bg: #F7E9B8;
+      --card-bg: #FCF4D4;
+      --card-pressed: #EDE0AC;
+      --text-primary: #1F1C14;
+      --text-secondary: #6B624C;
+      --text-muted: #9B9076;
+      --border: #E4D39B;
+      box-shadow: inset 0 0 0 1.5px rgba(31, 28, 20, 0.08);
+    }
+
+    .screen.setup-dark {
+      background: #000000;
+      --setup-bg: #000000;
+      --card-bg: #1B1F24;
+      --card-pressed: #2A3038;
+      --text-primary: #FFFFFF;
+      --text-secondary: #8FA0B0;
+      --text-muted: #5A6570;
+      --border: #2A3038;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1);
+    }
+
+    .setup-top-fade {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 466px;
+      height: 108px;
+      background: linear-gradient(to bottom, var(--setup-bg) 72%, transparent 100%);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .arc-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 466px;
+      height: 102px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .arc-back-btn {
+      position: absolute;
+      top: 32px;
+      left: 62px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      pointer-events: auto;
+      padding: 6px 10px;
+      border-radius: 14px;
+      transition: background 0.15s;
+    }
+
+    .arc-back-btn:hover {
+      background: rgba(128, 128, 128, 0.14);
+    }
+
+    .arc-title {
+      position: absolute;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .setup-list {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding: 132px 0 185px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .setup-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .setup-row {
+      width: 364px;
+      min-height: 78px;
+      border-radius: 39px;
+      background: var(--card-bg);
+      display: flex;
+      align-items: center;
+      padding: 0 22px 0 16px;
+      gap: 14px;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .setup-row:active {
+      background: var(--card-pressed);
+    }
+
+    .setup-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .setup-badge svg {
+      width: 23px;
+      height: 23px;
+      display: block;
+    }
+
+    .setup-badge .old-glyph {
+      font-size: 19px;
+      line-height: 1;
+      font-weight: 700;
+      font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
+    }
+
+    .setup-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .setup-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .setup-sub {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .setup-chevron {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .setup-subtabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    /* Comparison Matrices */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .compare-card {
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .compare-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .compare-card-head h4 {
+      font-size: 14.5px;
+      font-weight: 650;
+    }
+
+    .compare-card-head span {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #8b97ad;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .compare-pair {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 10px;
+      padding: 10px 8px;
+      border-radius: 12px;
+      background: rgba(10, 13, 20, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .compare-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .compare-slot label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #7c889e;
+    }
+
+    .compare-arrow {
+      color: #5e6a80;
+      font-size: 16px;
+    }
+
+    .mini-orb {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-orb svg {
+      width: 54px;
+      height: 54px;
+    }
+
+    .compare-desc {
+      font-size: 12px;
+      color: var(--ui-muted);
+      line-height: 1.45;
+    }
+
+    .settings-matrix {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    .settings-compare-card {
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .settings-compare-info h4 {
+      font-size: 13.5px;
+      font-weight: 650;
+    }
+
+    .settings-compare-info .meta {
+      font-size: 11px;
+      color: var(--ui-muted);
+      margin-top: 2px;
+    }
+
+    .settings-compare-info .menu-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #b7c3d8;
+      margin-bottom: 4px;
+    }
+
+    .settings-compare-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .mini-setup-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-setup-badge svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    .mini-setup-badge.old-wrap {
+      opacity: 0.72;
+      filter: grayscale(0.25);
+    }
+
+    @media (max-width: 560px) {
+      .watch-shell { transform: scale(0.72); transform-origin: top center; margin-bottom: -110px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <h1>M5StopWatch · Modern Icon Pack Design Preview</h1>
+      <p>
+        Unified vector icon redesign for both the <strong>6 Orbital Launcher Apps</strong> and all <strong>14 Settings Menu Items</strong>.
+        Switch styles, badge surfaces, and compare against the current firmware icons directly inside the 466×466 circular AMOLED watch frames.
+      </p>
+    </header>
+
+    <!-- Studio Controls -->
+    <section class="studio-panel">
+      <div class="studio-row">
+        <div class="control-group">
+          <span class="control-label">App Icon Style</span>
+          <button class="pill-btn" data-style="nordic">A · Nordic Soft-Line</button>
+          <button class="pill-btn" data-style="solid">B · Sculpted Solid</button>
+          <button class="pill-btn active" data-style="mono">C · Pure Monoline (Deployed)</button>
+        </div>
+        <div class="control-group">
+          <span class="control-label">Compare</span>
+          <button class="pill-btn active" id="btn-show-new">Proposed New Pack</button>
+          <button class="pill-btn compare-old" id="btn-show-old">Current Firmware Pack</button>
+        </div>
+      </div>
+
+      <div class="studio-row">
+        <div class="control-group">
+          <span class="control-label">Launcher Badge Surface</span>
+          <button class="pill-btn active" data-badge="macaron">Macaron Orbs (Current Palette)</button>
+          <button class="pill-btn" data-badge="glass">Soft-Glass Tinted Orbs</button>
+          <button class="pill-btn" data-badge="slate">Minimal Monochrome Orbs</button>
+        </div>
+        <div class="control-group">
+          <span class="control-label">Glyph Ink</span>
+          <button class="pill-btn active" data-ink="auto">Adaptive (Espresso / Accent)</button>
+          <button class="pill-btn" data-ink="white">Crisp White</button>
+          <button class="pill-btn" data-ink="dark">Deep Charcoal</button>
+        </div>
+      </div>
+
+      <div class="studio-note">
+        <span><strong>Grid Spec:</strong> App Icons on <code>64×64</code> optical grid (rasterized <code>76×76</code> RGB565A8 inside <code>86×86</code> circle); Settings Icons on <code>24×24</code> uniform stroke grid (<code>26×26</code> RGB565A8).</span>
+        <span id="active-summary">Style: Pure Monoline · Macaron Orbs</span>
+      </div>
+    </section>
+
+    <!-- Section 1: App Launcher Watch Previews -->
+    <div class="section-header">
+      <div>
+        <h2>1. App Launcher (466×466 Orbital Ring)</h2>
+        <p>Hover any app icon to preview its name in the center hub; press &amp; hold to preview pressed state.</p>
+      </div>
+    </div>
+
+    <div class="watch-gallery">
+      <div class="watch-card">
+        <div class="watch-shell">
+          <div class="screen launcher-light" id="launcher-light"></div>
+        </div>
+        <div class="watch-caption">
+          <span class="tag light">Light Mode</span>
+          <h3>App Desktop · Light Gradient</h3>
+          <p>45° Cyan–Mint–Magenta backdrop with crisp 1:1 orbital icons</p>
+        </div>
+      </div>
+
+      <div class="watch-card">
+        <div class="watch-shell">
+          <div class="screen launcher-dark" id="launcher-dark"></div>
+        </div>
+        <div class="watch-caption">
+          <span class="tag dark">Dark Mode</span>
+          <h3>App Desktop · Pure AMOLED Black</h3>
+          <p>Zero-glare velvet tones / tinted glass on <code>#000000</code></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Settings Menu Watch Previews -->
+    <div class="section-header">
+      <div>
+        <h2>2. Settings App (All 5 Pages · 14 Icons)</h2>
+        <p>Scroll inside either watch screen to test radial curvature, or click any row / tab to switch between Root and Submenus.</p>
+      </div>
+    </div>
+
+    <div class="setup-subtabs" id="setup-tabs">
+      <button class="pill-btn active" data-page="root">Root (Settings · 5)</button>
+      <button class="pill-btn" data-page="display">Display (3)</button>
+      <button class="pill-btn" data-page="sound">Sound (1)</button>
+      <button class="pill-btn" data-page="datetime">Time &amp; Date (3)</button>
+      <button class="pill-btn" data-page="system">System (2)</button>
+    </div>
+
+    <div class="watch-gallery">
+      <div class="watch-card">
+        <div class="watch-shell">
+          <div class="screen setup-light" id="setup-light"></div>
+        </div>
+        <div class="watch-caption">
+          <span class="tag light">Light Theme · Warm Paper</span>
+          <h3>Settings Menu · Light</h3>
+          <p><code>#F7E9B8</code> warm paper &amp; <code>#FCF4D4</code> pill cards</p>
+        </div>
+      </div>
+
+      <div class="watch-card">
+        <div class="watch-shell">
+          <div class="screen setup-dark" id="setup-dark"></div>
+        </div>
+        <div class="watch-caption">
+          <span class="tag dark">Dark Theme · AMOLED</span>
+          <h3>Settings Menu · Dark</h3>
+          <p><code>#000000</code> background &amp; <code>#1B1F24</code> pill cards</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3: App Icons Side-by-Side Comparison -->
+    <div class="section-header">
+      <div>
+        <h2>3. App Icons · Old vs. New Comparison</h2>
+        <p>Cleaner silhouettes, balanced stroke weights, no clunky inner cutouts or noisy stray dots.</p>
+      </div>
+    </div>
+    <div class="matrix-grid" id="app-compare-grid"></div>
+
+    <!-- Section 4: Settings Icons Side-by-Side Comparison -->
+    <div class="section-header">
+      <div>
+        <h2>4. Settings Icons (14/14) · Old LV_SYMBOL vs. New Vector Pack</h2>
+        <p>Replaces mismatched FontAwesome v4 bitmaps (e.g. Refresh for Time &amp; Date, Bell for Timeout, Loop for Eye Care) with bespoke 24px vector icons.</p>
+      </div>
+    </div>
+    <div class="settings-matrix" id="settings-compare-grid"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       State
+    ========================================================================= */
+    const state = {
+      style: "mono",     // nordic | solid | mono
+      badge: "macaron",  // macaron | glass | slate
+      ink: "auto",       // auto | white | dark
+      showOld: false,
+      setupPage: "root",
+    };
+
+    /* =========================================================================
+       Macaron & Surface Palettes (mirrored from app_launcher/view/view.cpp)
+    ========================================================================= */
+    const APPS = [
+      {
+        id: "gemini",
+        name: "Gemini.AI",
+        file: "icon_gemini",
+        note: "Smooth hyperboloid AI star + companion spark; removes heavy fill & stray dots.",
+        swatch: {
+          lightBg: "#F8C8DC", lightBorder: "#E6AFC6", lightPressed: "#EBA8C4",
+          darkBg: "#C88CA6",  darkBorder: "#DBA4BC",  darkPressed: "#A66E87",
+          accentLight: "#B83B6E", accentDark: "#FF8FC0",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(200,140,166,0.18)",
+        },
+      },
+      {
+        id: "clock",
+        name: "AlarmClock",
+        file: "icon_clock",
+        note: "Open lightweight dial with sleek curved bell ears instead of thick dark ring.",
+        swatch: {
+          lightBg: "#FFD3B6", lightBorder: "#ECBA98", lightPressed: "#F2B892",
+          darkBg: "#CFA082",  darkBorder: "#E2B79B",  darkPressed: "#AD7F62",
+          accentLight: "#C85A32", accentDark: "#FFB088",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(207,160,130,0.18)",
+        },
+      },
+      {
+        id: "stopwatch",
+        name: "Stopwatch",
+        file: "icon_stopwatch",
+        note: "Precision sweep needle + dynamic progress arc + crisp top crown & side pusher.",
+        swatch: {
+          lightBg: "#BFE0F5", lightBorder: "#A2C9E4", lightPressed: "#9EC8E6",
+          darkBg: "#82AFCB",  darkBorder: "#9BC4DE",  darkPressed: "#648FA9",
+          accentLight: "#2B6CB0", accentDark: "#7CC4FF",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(130,175,203,0.18)",
+        },
+      },
+      {
+        id: "badge",
+        name: "Badge",
+        file: "icon_badge",
+        note: "Balanced rounded ID card silhouette with clean portrait and single accent bar.",
+        swatch: {
+          lightBg: "#D5C6EA", lightBorder: "#BDB0D8", lightPressed: "#BEACDC",
+          darkBg: "#A190BE",  darkBorder: "#B8A8D3",  darkPressed: "#82719E",
+          accentLight: "#6B4E9B", accentDark: "#C5B3FF",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(161,144,190,0.18)",
+        },
+      },
+      {
+        id: "imu",
+        name: "IMU",
+        file: "icon_imu",
+        note: "Clean twin tilted gyro orbits around a crisp central sphere — readable at 72px.",
+        swatch: {
+          lightBg: "#BDE8D5", lightBorder: "#9FD1BB", lightPressed: "#9CD4BC",
+          darkBg: "#7EBAA2",  darkBorder: "#97CEB8",  darkPressed: "#609982",
+          accentLight: "#267355", accentDark: "#6FE3B5",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(126,186,162,0.18)",
+        },
+      },
+      {
+        id: "setup",
+        name: "Settings",
+        file: "icon_setup",
+        note: "Sleek 6-lobe precision cog replacing the chunky 8-rect mechanical gear.",
+        swatch: {
+          lightBg: "#FFF1A8", lightBorder: "#E3CE74", lightPressed: "#F0DC7D",
+          darkBg: "#D1BE74",  darkBorder: "#E3D28E",  darkPressed: "#AF9C55",
+          accentLight: "#9A6B16", accentDark: "#FFE074",
+          glassLight: "rgba(255,255,255,0.74)", glassDark: "rgba(209,190,116,0.18)",
+        },
+      },
+    ];
+
+    /* =========================================================================
+       Old Firmware App SVGs (verbatim from main/assets/images/src/)
+    ========================================================================= */
+    const OLD_APP_SVGS = {
+      gemini: `<svg viewBox="0 0 64 64" fill="none"><path fill="#3A3530" d="M30.6 7.2c.5-1.5 2.6-1.5 3.1 0l1.6 4.7c1.9 5.5 6.2 9.8 11.7 11.7l4.7 1.6c1.5.5 1.5 2.6 0 3.1l-4.7 1.6c-5.5 1.9-9.8 6.2-11.7 11.7l-1.6 4.7c-.5 1.5-2.6 1.5-3.1 0l-1.6-4.7c-1.9-5.5-6.2-9.8-11.7-11.7l-4.7-1.6c-1.5-.5-1.5-2.6 0-3.1l4.7-1.6c5.5-1.9 9.8-6.2 11.7-11.7l1.6-4.7z"/><circle cx="32" cy="32" r="7.5" fill="#F7F3EC"/><circle cx="32" cy="32" r="3.4" fill="#5B8DEF"/><circle cx="32" cy="14" r="2.2" fill="#5B8DEF"/><circle cx="32" cy="50" r="2.2" fill="#5B8DEF"/><circle cx="14" cy="32" r="2.2" fill="#5B8DEF"/><circle cx="50" cy="32" r="2.2" fill="#5B8DEF"/></svg>`,
+      clock: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="34" r="18" fill="#3A3530"/><circle cx="32" cy="34" r="14.5" fill="#F7F3EC"/><path d="M32 23.5v11.5l7 4" stroke="#3A3530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="34" r="2.2" fill="#E07A5F"/><path d="M18 18.5c0-3.2 2.2-6 5.5-6.8" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/><path d="M46 18.5c0-3.2-2.2-6-5.5-6.8" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/><circle cx="19.5" cy="17.5" r="3.2" fill="#E07A5F"/><circle cx="44.5" cy="17.5" r="3.2" fill="#E07A5F"/><path d="M22 50.5l-3 4.5M42 50.5l3 4.5" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+      stopwatch: `<svg viewBox="0 0 64 64" fill="none"><rect x="26" y="6" width="12" height="6" rx="2" fill="#3A3530"/><path d="M32 12v4" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/><circle cx="32" cy="36" r="18" fill="#3A3530"/><circle cx="32" cy="36" r="14.5" fill="#F7F3EC"/><path d="M45.5 20.5l4-4" stroke="#3A3530" stroke-width="2.8" stroke-linecap="round"/><circle cx="50.2" cy="15.8" r="2.6" fill="#5B8DEF"/><path d="M32 27v10l6.5 4" stroke="#3A3530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="36" r="2.2" fill="#5B8DEF"/><path d="M32 24.5v2.2M39.5 28.5l-1.5 1.5M41.5 36h-2.2M39.5 43.5l-1.5-1.5M32 47.5v-2.2M24.5 43.5l1.5-1.5M22.5 36h2.2M24.5 28.5l1.5 1.5" stroke="#3A3530" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/></svg>`,
+      badge: `<svg viewBox="0 0 64 64" fill="none"><rect x="14" y="10" width="36" height="46" rx="8" fill="#3A3530"/><rect x="17.5" y="13.5" width="29" height="39" rx="5.5" fill="#F7F3EC"/><rect x="26" y="6" width="12" height="8" rx="2.5" fill="#8B7EC8"/><circle cx="32" cy="28" r="7" fill="#3A3530" opacity="0.85"/><path d="M21 44.5c2.8-6.2 8-9 11-9s8.2 2.8 11 9" fill="#3A3530" opacity="0.55"/><rect x="22" y="47" width="20" height="2.4" rx="1.2" fill="#8B7EC8" opacity="0.85"/><rect x="25" y="51.5" width="14" height="2" rx="1" fill="#3A3530" opacity="0.25"/></svg>`,
+      imu: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="18" fill="#3A3530"/><circle cx="32" cy="32" r="14.5" fill="#F7F3EC"/><ellipse cx="32" cy="32" rx="20" ry="8" stroke="#3A3530" stroke-width="2.2" opacity="0.35"/><ellipse cx="32" cy="32" rx="8" ry="20" stroke="#3A3530" stroke-width="2.2" opacity="0.35"/><circle cx="32" cy="10" r="3" fill="#5A9A7B"/><circle cx="32" cy="54" r="3" fill="#5A9A7B"/><circle cx="10" cy="32" r="3" fill="#5A9A7B"/><circle cx="54" cy="32" r="3" fill="#5A9A7B"/><circle cx="32" cy="32" r="5" fill="#3A3530"/><circle cx="32" cy="32" r="2.4" fill="#5A9A7B"/></svg>`,
+      setup: `<svg viewBox="0 0 64 64" fill="none"><g transform="translate(32 32)" fill="#3A3530"><circle r="13.5"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(45)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(90)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(135)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(180)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(225)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(270)"/><rect x="-3.6" y="-22.5" width="7.2" height="11" rx="2.8" transform="rotate(315)"/></g><circle cx="32" cy="32" r="9.5" fill="#F7F3EC"/><circle cx="32" cy="32" r="5.8" fill="#3A3530"/><circle cx="32" cy="32" r="2.8" fill="#E8A87C"/></svg>`,
+    };
+
+    /* =========================================================================
+       New Modern App Icon Generators (3 styles: nordic | solid | mono)
+    ========================================================================= */
+    let svgUid = 0;
+
+    function renderNewAppSvg(id, style, ink, softTint) {
+      const fillOpa = style === "nordic" ? "0.20" : "0";
+      const sw = "2.9";
+      const uid = ++svgUid;
+
+      if (style === "solid") {
+        // Sculpted Solid Glyph (clean single-tone silhouettes with cutouts)
+        switch (id) {
+          case "gemini":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <path fill="${ink}" d="M30 10C32.4 22.2 38.8 28.6 51 31C38.8 33.4 32.4 39.8 30 52C27.6 39.8 21.2 33.4 9 31C21.2 28.6 27.6 22.2 30 10Z"/>
+              <path fill="${ink}" opacity="0.88" d="M48 11C49 15.2 51.3 17.5 55.5 18.5C51.3 19.5 49 21.8 48 26C47 21.8 44.7 19.5 40.5 18.5C44.7 17.5 47 15.2 48 11Z"/>
+            </svg>`;
+          case "clock":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <defs><mask id="m-clk-${uid}"><rect width="64" height="64" fill="white"/>
+                <path d="M32 25.5V34L38 37.5" stroke="black" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </mask></defs>
+              <path d="M15.5 17.5C17.5 13.8 21.2 11.6 25 11.5" stroke="${ink}" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M48.5 17.5C46.5 13.8 42.8 11.6 39 11.5" stroke="${ink}" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M20.5 48.5L17.5 52.5M43.5 48.5L46.5 52.5" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="32" cy="34" r="16.5" fill="${ink}" mask="url(#m-clk-${uid})"/>
+            </svg>`;
+          case "stopwatch":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <defs><mask id="m-sw-${uid}"><rect width="64" height="64" fill="white"/>
+                <circle cx="32" cy="36" r="11.2" fill="black"/>
+              </mask></defs>
+              <rect x="26.5" y="9" width="11" height="4" rx="2" fill="${ink}"/>
+              <path d="M32 13V18M45.5 21.5L49 18" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="32" cy="36" r="17" fill="${ink}" mask="url(#m-sw-${uid})"/>
+              <path d="M32 36L39.5 28.5" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="32" cy="36" r="2.6" fill="${ink}"/>
+            </svg>`;
+          case "badge":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <defs><mask id="m-bdg-${uid}"><rect width="64" height="64" fill="white"/>
+                <rect x="26.5" y="13.5" width="11" height="3" rx="1.5" fill="black"/>
+                <circle cx="32" cy="27.5" r="4.6" fill="black"/>
+                <path d="M23.5 40.5C24.5 36.2 27.8 34.2 32 34.2C36.2 34.2 39.5 36.2 40.5 40.5" fill="black"/>
+                <rect x="23" y="45" width="18" height="2.8" rx="1.4" fill="black"/>
+              </mask></defs>
+              <path d="M27.5 11.5V9.5C27.5 8.1 28.6 7 30 7H34C35.4 7 36.5 8.1 36.5 9.5V11.5" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+              <rect x="15" y="11.5" width="34" height="42" rx="7.5" fill="${ink}" mask="url(#m-bdg-${uid})"/>
+            </svg>`;
+          case "imu":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <g transform="rotate(-35 32 32)">
+                <ellipse cx="32" cy="32" rx="21.5" ry="9" stroke="${ink}" stroke-width="3.2"/>
+              </g>
+              <g transform="rotate(35 32 32)">
+                <ellipse cx="32" cy="32" rx="21.5" ry="9" stroke="${ink}" stroke-width="3.2"/>
+              </g>
+              <circle cx="32" cy="32" r="6.8" fill="${ink}"/>
+            </svg>`;
+          case "setup":
+            return `<svg viewBox="0 0 64 64" fill="none">
+              <defs><mask id="m-gear-${uid}"><rect width="64" height="64" fill="white"/>
+                <circle cx="32" cy="32" r="7.2" fill="black"/>
+              </mask></defs>
+              <path fill="${ink}" mask="url(#m-gear-${uid})" d="M28.6 11.8C29.1 10.2 30.5 9.2 32 9.2C33.5 9.2 34.9 10.2 35.4 11.8L36.2 14.3C37.6 14.7 39 15.2 40.2 16L42.5 14.7C43.9 13.9 45.7 14.2 46.8 15.3L48.7 17.2C49.8 18.3 50.1 20.1 49.3 21.5L48 23.8C48.8 25 49.3 26.4 49.7 27.8L52.2 28.6C53.8 29.1 54.8 30.5 54.8 32C54.8 33.5 53.8 34.9 52.2 35.4L49.7 36.2C49.3 37.6 48.8 39 48 40.2L49.3 42.5C50.1 43.9 49.8 45.7 48.7 46.8L46.8 48.7C45.7 49.8 43.9 50.1 42.5 49.3L40.2 48C39 48.8 37.6 49.3 36.2 49.7L35.4 52.2C34.9 53.8 33.5 54.8 32 54.8C30.5 54.8 29.1 53.8 28.6 52.2L27.8 49.7C26.4 49.3 25 48.8 23.8 48L21.5 49.3C20.1 50.1 18.3 49.8 17.2 48.7L15.3 46.8C14.2 45.7 13.9 43.9 14.7 42.5L16 40.2C15.2 39 14.7 37.6 14.3 36.2L11.8 35.4C10.2 34.9 9.2 33.5 9.2 32C9.2 30.5 10.2 29.1 11.8 28.6L14.3 27.8C14.7 26.4 15.2 25 16 23.8L14.7 21.5C13.9 20.1 14.2 18.3 15.3 17.2L17.2 15.3C18.3 14.2 20.1 13.9 21.5 14.7L23.8 16C25 15.2 26.4 14.7 27.8 14.3L28.6 11.8Z"/>
+            </svg>`;
+        }
+      }
+
+      // Nordic Soft-Line (with 0.20 fill wash) & Pure Monoline (0 fill)
+      switch (id) {
+        case "gemini":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <path d="M29 9.5C31.4 23.2 38.3 30.1 52 32.5C38.3 34.9 31.4 41.8 29 55.5C26.6 41.8 19.7 34.9 6 32.5C19.7 30.1 26.6 23.2 29 9.5Z"
+              fill="${ink}" fill-opacity="${fillOpa}" stroke="${ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M49.5 6.5C50.5 11.4 52.8 13.7 57.5 14.5C52.8 15.3 50.5 17.6 49.5 22.5C48.5 17.6 46.2 15.3 41.5 14.5C46.2 13.7 48.5 11.4 49.5 6.5Z"
+              fill="${ink}" fill-opacity="${style === 'nordic' ? '0.35' : '0'}" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case "clock":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="34.5" r="19" fill="${ink}" fill-opacity="${fillOpa}" stroke="${ink}" stroke-width="3.2"/>
+            <path d="M11 16.5C13.5 11.5 18 8.5 23.5 8" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M53 16.5C50.5 11.5 46 8.5 40.5 8" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M19 51L15 56M45 51L49 56" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M32 23.5V34.5L39.5 39" stroke="${ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case "stopwatch":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <path d="M25.5 6.5H38.5" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M32 6.5V15" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M47 20.5L52 15.5" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="32" cy="36" r="20.5" fill="${ink}" fill-opacity="${fillOpa}" stroke="${ink}" stroke-width="3.2"/>
+            <path d="M32 22.5A13.5 13.5 0 0 1 44.8 32" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+            <path d="M32 36L41 27" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="32" cy="36" r="2.6" fill="${ink}"/>
+          </svg>`;
+        case "badge":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <rect x="12.5" y="12.5" width="39" height="45.5" rx="8.5" fill="${ink}" fill-opacity="${fillOpa}" stroke="${ink}" stroke-width="3.2"/>
+            <path d="M26 12.5V8.5C26 6.8 27.3 5.5 29 5.5H35C36.7 5.5 38 6.8 38 8.5V12.5" stroke="${ink}" stroke-width="3.0" stroke-linecap="round"/>
+            <circle cx="32" cy="28" r="5.5" stroke="${ink}" stroke-width="3.0"/>
+            <path d="M22 42.5C23.6 37.5 27.2 35.5 32 35.5C36.8 35.5 40.4 37.5 42 42.5" stroke="${ink}" stroke-width="3.0" stroke-linecap="round"/>
+            <path d="M22 49.5H42" stroke="${ink}" stroke-width="3.0" stroke-linecap="round" opacity="0.65"/>
+          </svg>`;
+        case "imu":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(-35 32 32)">
+              <ellipse cx="32" cy="32" rx="25" ry="10.2" stroke="${ink}" stroke-width="3.1"/>
+            </g>
+            <g transform="rotate(35 32 32)">
+              <ellipse cx="32" cy="32" rx="25" ry="10.2" stroke="${ink}" stroke-width="3.1"/>
+            </g>
+            <circle cx="32" cy="32" r="6.8" fill="${ink}" fill-opacity="${style === 'nordic' ? '0.28' : '0'}" stroke="${ink}" stroke-width="3.2"/>
+          </svg>`;
+        case "setup":
+          return `<svg viewBox="0 0 64 64" fill="none">
+            <path d="M24.07 14.94Q26.23 13.69 26.82 11.59L27.62 8.78Q28.22 6.68 30.49 6.68L33.51 6.68Q35.78 6.68 36.38 8.78L37.18 11.59Q37.77 13.69 39.93 14.94L42.81 16.60Q44.97 17.84 47.09 17.31L49.92 16.60Q52.03 16.06 53.17 18.03L54.68 20.65Q55.82 22.62 54.30 24.19L52.27 26.28Q50.74 27.84 50.74 30.34L50.74 33.66Q50.74 36.16 52.27 37.72L54.30 39.81Q55.82 41.38 54.68 43.35L53.17 45.97Q52.03 47.94 49.92 47.40L47.09 46.69Q44.97 46.16 42.81 47.40L39.93 49.06Q37.77 50.31 37.18 52.41L36.38 55.22Q35.78 57.32 33.51 57.32L30.49 57.32Q28.22 57.32 27.62 55.22L26.82 52.41Q26.23 50.31 24.07 49.06L21.19 47.40Q19.03 46.16 16.91 46.69L14.08 47.40Q11.97 47.94 10.83 45.97L9.32 43.35Q8.18 41.38 9.70 39.81L11.73 37.72Q13.26 36.16 13.26 33.66L13.26 30.34Q13.26 27.84 11.73 26.28L9.70 24.19Q8.18 22.62 9.32 20.65L10.83 18.03Q11.97 16.06 14.08 16.60L16.91 17.31Q19.03 17.84 21.19 16.60Z"
+              fill="${ink}" fill-opacity="${fillOpa}" stroke="${ink}" stroke-width="3.1" stroke-linejoin="round"/>
+            <circle cx="32" cy="32" r="8.2" stroke="${ink}" stroke-width="3.1"/>
+          </svg>`;
+      }
+    }
+
+    /* =========================================================================
+       14 Settings Icons (Old LV_SYMBOL vs. New 24x24 Clean Vector)
+    ========================================================================= */
+    const SETTINGS_ICONS = {
+      display:   { oldSym: "🖼", oldName: "LV_SYMBOL_IMAGE",      color: "#FFB74D", lightColor: "#D97B18" },
+      sound:     { oldSym: "🔊", oldName: "LV_SYMBOL_VOLUME_MAX", color: "#4FC3F7", lightColor: "#1487BF" },
+      wifi:      { oldSym: "📶", oldName: "LV_SYMBOL_WIFI",       color: "#4AD78C", lightColor: "#1E8E57" },
+      datetime:  { oldSym: "↻",  oldName: "LV_SYMBOL_REFRESH",    color: "#BA68C8", lightColor: "#8A3C99" },
+      system:    { oldSym: "⚙",  oldName: "LV_SYMBOL_SETTINGS",   color: "#90A4AE", lightColor: "#546974" },
+      timeout:   { oldSym: "🔔", oldName: "LV_SYMBOL_BELL",       color: "#FF8A65", lightColor: "#CC4B24" },
+      colortemp: { oldSym: "💧", oldName: "LV_SYMBOL_TINT",       color: "#FFD54F", lightColor: "#B38400" },
+      eyecare:   { oldSym: "∞",  oldName: "LV_SYMBOL_LOOP",       color: "#81C784", lightColor: "#2E7D32" },
+      haptics:   { oldSym: "✓",  oldName: "LV_SYMBOL_OK",         color: "#4DD0E1", lightColor: "#00838F" },
+      settime:   { oldSym: "↻",  oldName: "LV_SYMBOL_REFRESH",    color: "#BA68C8", lightColor: "#8A3C99" },
+      setdate:   { oldSym: "☰",  oldName: "LV_SYMBOL_LIST",       color: "#9575CD", lightColor: "#5E35B1" },
+      timezone:  { oldSym: "⌖",  oldName: "LV_SYMBOL_GPS",        color: "#7986CB", lightColor: "#3949AB" },
+      ota:       { oldSym: "⬆",  oldName: "LV_SYMBOL_UPLOAD",     color: "#90A4AE", lightColor: "#546974" },
+      firmware:  { oldSym: "⬇",  oldName: "LV_SYMBOL_DOWNLOAD",   color: "#4AD78C", lightColor: "#1E8E57" },
+    };
+
+    function renderSettingsSvg(key, color, style) {
+      const fillOpa = style === "mono" ? "0" : "0.20";
+      const sw = "1.9";
+
+      if (style === "solid") {
+        // Slightly fuller fill emphasis while keeping crisp negative lines
+        return renderSettingsSvgPaths(key, color, "0.30", "1.95");
+      }
+      return renderSettingsSvgPaths(key, color, fillOpa, sw);
+    }
+
+    function renderSettingsSvgPaths(key, color, fillOpa, sw) {
+      switch (key) {
+        case "display":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="4.2" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M12 3V5M12 19V21M3 12H5M19 12H21M5.64 5.64L7.05 7.05M16.95 16.95L18.36 18.36M18.36 5.64L16.95 7.05M7.05 16.95L5.64 18.36"
+              stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+          </svg>`;
+        case "sound":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M11 5.5L6.5 9H3.5V15H6.5L11 18.5V5.5Z" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <path d="M15 9.2A4.2 4.2 0 0 1 15 14.8" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <path d="M17.8 6.8A7.6 7.6 0 0 1 17.8 17.2" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+          </svg>`;
+        case "wifi":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M3.5 9.2A12.5 12.5 0 0 1 20.5 9.2" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <path d="M6.8 12.8A8 8 0 0 1 17.2 12.8" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <path d="M10 16.2A3.6 3.6 0 0 1 14 16.2" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <circle cx="12" cy="19.2" r="1.25" fill="${color}"/>
+          </svg>`;
+        case "datetime":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="8.5" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M12 7.5V12L15.2 13.8" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case "system":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="3" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88A2 2 0 1 1 16.96 19.71L16.9 19.65A1.65 1.65 0 0 0 15.08 19.32A1.65 1.65 0 0 0 14.08 20.83V21A2 2 0 1 1 10.08 21V20.91A1.65 1.65 0 0 0 9 19.4A1.65 1.65 0 0 0 7.18 19.73L7.12 19.79A2 2 0 1 1 4.29 16.96L4.35 16.9A1.65 1.65 0 0 0 4.68 15.08A1.65 1.65 0 0 0 3.17 14.08H3A2 2 0 1 1 3 10.08H3.09A1.65 1.65 0 0 0 4.6 9A1.65 1.65 0 0 0 4.27 7.18L4.21 7.12A2 2 0 1 1 7.04 4.29L7.1 4.35A1.65 1.65 0 0 0 8.92 4.68H9A1.65 1.65 0 0 0 10 3.17V3A2 2 0 1 1 14 3V3.09A1.65 1.65 0 0 0 15 4.6A1.65 1.65 0 0 0 16.82 4.27L16.88 4.21A2 2 0 1 1 19.71 7.04L19.65 7.1A1.65 1.65 0 0 0 19.32 8.92V9A1.65 1.65 0 0 0 20.83 10H21A2 2 0 1 1 21 14H20.91A1.65 1.65 0 0 0 19.4 15Z"
+              fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="1.75" stroke-linejoin="round"/>
+          </svg>`;
+        case "timeout":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5A8 8 0 1 0 19.5 14.2Z"
+              fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <path d="M15 4.5H19L15 8.5H19" stroke="${color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case "colortemp":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="8.5" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M12 3.5A8.5 8.5 0 0 1 12 20.5Z" fill="${color}" fill-opacity="0.72"/>
+            <path d="M12 3.5V20.5" stroke="${color}" stroke-width="1.6"/>
+          </svg>`;
+        case "eyecare":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M2.8 12C5.2 7.5 8.4 5.5 12 5.5C15.6 5.5 18.8 7.5 21.2 12C18.8 16.5 15.6 18.5 12 18.5C8.4 18.5 5.2 16.5 2.8 12Z"
+              fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.8" fill="${color}"/>
+          </svg>`;
+        case "haptics":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <rect x="7.5" y="4.5" width="9" height="15" rx="2.4" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M4.5 8.5C3.5 10.5 3.5 13.5 4.5 15.5M19.5 8.5C20.5 10.5 20.5 13.5 19.5 15.5"
+              stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="1.3" fill="${color}"/>
+          </svg>`;
+        case "settime":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M9.5 3H14.5" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <circle cx="12" cy="13" r="7.5" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M12 9V13L14.8 14.6" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case "setdate":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M3.5 9.8H20.5M8 3.2V6.2M16 3.2V6.2" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+            <rect x="13" y="13" width="3.4" height="3.4" rx="0.9" fill="${color}"/>
+          </svg>`;
+        case "timezone":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="8.5" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <ellipse cx="12" cy="12" rx="3.8" ry="8.5" stroke="${color}" stroke-width="1.6"/>
+            <path d="M3.8 12H20.2" stroke="${color}" stroke-width="1.6"/>
+          </svg>`;
+        case "ota":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 15.2V4.5M8.2 8.2L12 4.5L15.8 8.2" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4.5 14.5V17.5C4.5 18.6 5.4 19.5 6.5 19.5H17.5C18.6 19.5 19.5 18.6 19.5 17.5V14.5"
+              stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+          </svg>`;
+        case "firmware":
+          return `<svg viewBox="0 0 24 24" fill="none">
+            <rect x="6.5" y="6.5" width="11" height="11" rx="2.4" fill="${color}" fill-opacity="${fillOpa}" stroke="${color}" stroke-width="${sw}"/>
+            <path d="M9.5 12L11.3 13.8L14.8 10.2" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9.5 3.5V6.5M14.5 3.5V6.5M9.5 17.5V20.5M14.5 17.5V20.5M3.5 9.5H6.5M3.5 14.5H6.5M17.5 9.5H20.5M17.5 14.5H20.5"
+              stroke="${color}" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>`;
+      }
+    }
+
+    const SETUP_PAGES = {
+      root: {
+        title: "Settings",
+        leftAction: "Exit",
+        items: [
+          { title: "Display",       sub: "30s  /  Cool",      iconKey: "display",  target: "display" },
+          { title: "Sound & Touch", sub: "SFX + Vib",         iconKey: "sound",    target: "sound" },
+          { title: "Wi-Fi",         sub: "Studio_5G",         iconKey: "wifi",     target: null },
+          { title: "Time & Date",   sub: "14:28  /  UTC+8",   iconKey: "datetime", target: "datetime" },
+          { title: "System",        sub: "v1.4.2",            iconKey: "system",   target: "system" },
+        ],
+      },
+      display: {
+        title: "Display",
+        leftAction: "Back",
+        items: [
+          { title: "Screen Timeout", sub: "30s",              iconKey: "timeout",   target: null },
+          { title: "Color Temp",     sub: "Cool",             iconKey: "colortemp", target: null },
+          { title: "Eye Care",       sub: "10m Reminder On",  iconKey: "eyecare",   target: null },
+        ],
+      },
+      sound: {
+        title: "Sound",
+        leftAction: "Back",
+        items: [
+          { title: "Button Feedback", sub: "SFX + Vib",       iconKey: "haptics",   target: null },
+        ],
+      },
+      datetime: {
+        title: "Time & Date",
+        leftAction: "Back",
+        items: [
+          { title: "Set Time",  sub: "14:28:40",   iconKey: "settime",  target: null },
+          { title: "Set Date",  sub: "2026-12-05", iconKey: "setdate",  target: null },
+          { title: "Time Zone", sub: "UTC+8",      iconKey: "timezone", target: null },
+        ],
+      },
+      system: {
+        title: "System",
+        leftAction: "Back",
+        items: [
+          { title: "OTA Update", sub: "Local Web Upload",     iconKey: "ota",      target: null },
+          { title: "Firmware",   sub: "v1.4.2  /  Check Update", iconKey: "firmware", target: null },
+        ],
+      },
+    };
+
+    const ALL_SETTINGS_ITEMS = [
+      { menu: "Root",        title: "Display",         iconKey: "display",   desc: "Sun brightness disc instead of landscape picture" },
+      { menu: "Root",        title: "Sound & Touch",   iconKey: "sound",     desc: "Balanced speaker + concentric waves" },
+      { menu: "Root",        title: "Wi-Fi",           iconKey: "wifi",      desc: "Crisp 3-arc geometric signal" },
+      { menu: "Root",        title: "Time & Date",     iconKey: "datetime",  desc: "Analog clock dial instead of Refresh arrows" },
+      { menu: "Root",        title: "System",          iconKey: "system",    desc: "Smooth 6-lobe precision cog" },
+      { menu: "Display",     title: "Screen Timeout",  iconKey: "timeout",   desc: "Sleep crescent + Zzz instead of Bell" },
+      { menu: "Display",     title: "Color Temp",      iconKey: "colortemp", desc: "Split warm/cool balance orb instead of droplet" },
+      { menu: "Display",     title: "Eye Care",        iconKey: "eyecare",   desc: "Minimalist eye instead of Loop symbol" },
+      { menu: "Sound",       title: "Button Feedback", iconKey: "haptics",   desc: "Tactile button + haptics arcs instead of Checkmark" },
+      { menu: "Time & Date", title: "Set Time",        iconKey: "settime",   desc: "Crowned watch dial instead of Refresh arrows" },
+      { menu: "Time & Date", title: "Set Date",        iconKey: "setdate",   desc: "Calendar card with date highlight instead of List" },
+      { menu: "Time & Date", title: "Time Zone",       iconKey: "timezone",  desc: "Clean globe meridian instead of GPS crosshair" },
+      { menu: "System",      title: "OTA Update",      iconKey: "ota",       desc: "Minimal upload tray instead of heavy arrow" },
+      { menu: "System",      title: "Firmware",        iconKey: "firmware",  desc: "Verified chip badge instead of Download arrow" },
+    ];
+
+    /* =========================================================================
+       Helpers
+    ========================================================================= */
+    function nowHHMM() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    function statusHeaderHTML() {
+      return `
+        <div class="drag-handle"></div>
+        <div class="status-bar">
+          <div class="status-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--wifi-ok)" stroke-width="2.2" stroke-linecap="round">
+              <path d="M5 12.5a9 9 0 0 1 14 0"/><path d="M8.5 15.5a4.5 4.5 0 0 1 7 0"/>
+              <circle cx="12" cy="19" r="1.2" fill="var(--wifi-ok)" stroke="none"/>
+            </svg>
+            <span>On</span>
+          </div>
+          <div class="status-pill bat">
+            <svg class="bat-svg" viewBox="0 0 26 14" fill="none">
+              <rect x="1" y="1" width="21" height="12" rx="3" stroke="var(--status-primary)" stroke-width="1.3"/>
+              <rect x="2.8" y="2.8" width="16" height="8.4" rx="1.8" fill="var(--bat-fill)"/>
+              <rect x="23" y="4.5" width="2" height="5" rx="1" fill="var(--status-primary)"/>
+            </svg>
+            <span>92%</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function resolveBadgeVisuals(app, isDark) {
+      const sw = app.swatch;
+      let bg, border, pressed, ink;
+
+      if (state.badge === "macaron") {
+        bg = isDark ? sw.darkBg : sw.lightBg;
+        border = isDark ? sw.darkBorder : sw.lightBorder;
+        pressed = isDark ? sw.darkPressed : sw.lightPressed;
+        ink = "#24201C";
+      } else if (state.badge === "glass") {
+        bg = isDark ? sw.glassDark : sw.glassLight;
+        border = isDark ? `${sw.darkBorder}66` : "rgba(255,255,255,0.92)";
+        pressed = isDark ? `${sw.darkBg}44` : "rgba(255,255,255,0.95)";
+        ink = isDark ? sw.accentDark : sw.accentLight;
+      } else {
+        bg = isDark ? "#1B1F24" : "#F7FAFC";
+        border = isDark ? "#2E3540" : "#D6E2EE";
+        pressed = isDark ? "#2A3038" : "#E8EFF6";
+        ink = isDark ? sw.accentDark : sw.accentLight;
+      }
+
+      if (state.ink === "white") ink = "#FFFFFF";
+      else if (state.ink === "dark") ink = "#221F1C";
+
+      return { bg, border, pressed, ink };
+    }
+
+    function getAppSvg(app, isDark) {
+      if (state.showOld) {
+        return OLD_APP_SVGS[app.id];
+      }
+      const { ink } = resolveBadgeVisuals(app, isDark);
+      return renderNewAppSvg(app.id, state.style, ink, app.swatch.lightBg);
+    }
+
+    /* =========================================================================
+       Render Launchers
+    ========================================================================= */
+    function renderLauncher(containerId, isDark) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = statusHeaderHTML();
+
+      const hub = document.createElement("div");
+      hub.className = "orbit-hub";
+      hub.innerHTML = `
+        <div class="orbit-hub-time" data-live-time>${nowHHMM()}</div>
+        <div class="orbit-hub-app"></div>
+      `;
+      el.appendChild(hub);
+
+      const hubLabel = hub.querySelector(".orbit-hub-app");
+      const radius = 165;
+
+      APPS.forEach((app, i) => {
+        const angle = -90 + (360 * i) / APPS.length;
+        const rad = (angle * Math.PI) / 180;
+        const x = Math.round(Math.cos(rad) * radius);
+        const y = Math.round(Math.sin(rad) * radius);
+        const vis = resolveBadgeVisuals(app, isDark);
+
+        const badge = document.createElement("div");
+        badge.className = "orbit-badge";
+        badge.style.setProperty("--tx", `${x}px`);
+        badge.style.setProperty("--ty", `${y}px`);
+        badge.style.setProperty("--badge-pressed", vis.pressed);
+        badge.style.transform = `translate(${x}px, ${y}px)`;
+        badge.style.background = vis.bg;
+        badge.style.border = `1px solid ${vis.border}`;
+        if (state.badge === "glass") {
+          badge.style.backdropFilter = "blur(10px)";
+        }
+        badge.innerHTML = getAppSvg(app, isDark);
+
+        badge.addEventListener("mouseenter", () => {
+          hubLabel.textContent = app.name;
+          hub.classList.add("has-hover");
+        });
+        badge.addEventListener("mouseleave", () => {
+          hub.classList.remove("has-hover");
+        });
+
+        el.appendChild(badge);
+      });
+    }
+
+    /* =========================================================================
+       Render Settings Screens (with radial scroll effect)
+    ========================================================================= */
+    function applyRadialScroll(listEl) {
+      const center = listEl.scrollTop + 233;
+      listEl.querySelectorAll(".setup-row").forEach((row) => {
+        const rowCenter = row.offsetTop + row.offsetHeight / 2;
+        const dist = Math.abs(rowCenter - center);
+        const t = Math.min(1, dist / 210);
+        const scale = 1 - t * 0.14;
+        const opa = 1 - t * 0.42;
+        row.style.transform = `scale(${scale.toFixed(3)})`;
+        row.style.opacity = opa.toFixed(3);
+      });
+    }
+
+    function renderSetup(containerId, isDark) {
+      const el = document.getElementById(containerId);
+      const page = SETUP_PAGES[state.setupPage];
+
+      el.innerHTML = `
+        <div class="setup-top-fade"></div>
+        <div class="arc-header">
+          <div class="arc-back-btn">${page.leftAction}</div>
+          <div class="arc-title">${page.title}</div>
+        </div>
+        <div class="setup-list"></div>
+      `;
+
+      const backBtn = el.querySelector(".arc-back-btn");
+      backBtn.addEventListener("click", () => {
+        if (state.setupPage !== "root") {
+          setSetupPage("root");
+        }
+      });
+
+      const listEl = el.querySelector(".setup-list");
+      page.items.forEach((item) => {
+        const meta = SETTINGS_ICONS[item.iconKey];
+        const col = isDark ? meta.color : meta.lightColor;
+
+        const row = document.createElement("div");
+        row.className = "setup-row";
+        row.innerHTML = `
+          <div class="setup-badge" style="background: ${col}2E;">
+            ${state.showOld
+              ? `<span class="old-glyph" style="color:${col}">${meta.oldSym}</span>`
+              : renderSettingsSvg(item.iconKey, col, state.style)}
+          </div>
+          <div class="setup-text">
+            <div class="setup-title">${item.title}</div>
+            <div class="setup-sub">${item.sub}</div>
+          </div>
+          <div class="setup-chevron">›</div>
+        `;
+
+        if (item.target) {
+          row.addEventListener("click", () => setSetupPage(item.target));
+        }
+        listEl.appendChild(row);
+      });
+
+      listEl.addEventListener("scroll", () => applyRadialScroll(listEl));
+      requestAnimationFrame(() => applyRadialScroll(listEl));
+    }
+
+    /* =========================================================================
+       Render Comparison Matrices
+    ========================================================================= */
+    function renderAppCompareGrid() {
+      const grid = document.getElementById("app-compare-grid");
+      grid.innerHTML = "";
+      APPS.forEach((app) => {
+        const visLight = resolveBadgeVisuals(app, false);
+        const visDark = resolveBadgeVisuals(app, true);
+        const card = document.createElement("div");
+        card.className = "compare-card";
+        card.innerHTML = `
+          <div class="compare-card-head">
+            <h4>${app.name}</h4>
+            <span>${app.file}.svg</span>
+          </div>
+          <div class="compare-pair">
+            <div class="compare-slot">
+              <div class="mini-orb" style="background:${app.swatch.lightBg};border:1px solid ${app.swatch.lightBorder}">
+                ${OLD_APP_SVGS[app.id]}
+              </div>
+              <label>Current</label>
+            </div>
+            <div class="compare-arrow">→</div>
+            <div class="compare-slot">
+              <div class="mini-orb" style="background:${visLight.bg};border:1px solid ${visLight.border}">
+                ${renderNewAppSvg(app.id, state.style, visLight.ink, app.swatch.lightBg)}
+              </div>
+              <label>New · Light</label>
+            </div>
+            <div class="compare-slot">
+              <div class="mini-orb" style="background:${visDark.bg};border:1px solid ${visDark.border}">
+                ${renderNewAppSvg(app.id, state.style, visDark.ink, app.swatch.lightBg)}
+              </div>
+              <label>New · Dark</label>
+            </div>
+          </div>
+          <div class="compare-desc">${app.note}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderSettingsCompareGrid() {
+      const grid = document.getElementById("settings-compare-grid");
+      grid.innerHTML = "";
+      ALL_SETTINGS_ITEMS.forEach((item) => {
+        const meta = SETTINGS_ICONS[item.iconKey];
+        const card = document.createElement("div");
+        card.className = "settings-compare-card";
+        card.innerHTML = `
+          <div class="settings-compare-info">
+            <span class="menu-pill">${item.menu}</span>
+            <h4>${item.title}</h4>
+            <div class="meta">${item.desc}</div>
+          </div>
+          <div class="settings-compare-badges">
+            <div class="mini-setup-badge old-wrap" title="Current: ${meta.oldName}" style="background:${meta.color}24;color:${meta.color}">
+              <span style="font-size:17px">${meta.oldSym}</span>
+            </div>
+            <span class="compare-arrow">→</span>
+            <div class="mini-setup-badge" title="New Light" style="background:${meta.lightColor}26;border:1px solid ${meta.lightColor}33">
+              ${renderSettingsSvg(item.iconKey, meta.lightColor, state.style)}
+            </div>
+            <div class="mini-setup-badge" title="New Dark" style="background:${meta.color}2E">
+              ${renderSettingsSvg(item.iconKey, meta.color, state.style)}
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    /* =========================================================================
+       Master Render & Wiring
+    ========================================================================= */
+    function setSetupPage(page) {
+      state.setupPage = page;
+      document.querySelectorAll("#setup-tabs .pill-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.page === page);
+      });
+      renderSetup("setup-light", false);
+      renderSetup("setup-dark", true);
+    }
+
+    function renderAll() {
+      const styleNames = {
+        nordic: "Nordic Soft-Line",
+        solid: "Sculpted Solid",
+        mono: "Pure Monoline",
+      };
+      const badgeNames = {
+        macaron: "Macaron Orbs",
+        glass: "Soft-Glass Orbs",
+        slate: "Minimal Monochrome Orbs",
+      };
+      document.getElementById("active-summary").textContent =
+        state.showOld
+          ? "Previewing: Current Firmware Pack (for comparison)"
+          : `Previewing: ${styleNames[state.style]} · ${badgeNames[state.badge]}`;
+
+      renderLauncher("launcher-light", false);
+      renderLauncher("launcher-dark", true);
+      renderSetup("setup-light", false);
+      renderSetup("setup-dark", true);
+      renderAppCompareGrid();
+      renderSettingsCompareGrid();
+    }
+
+    document.querySelectorAll("[data-style]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.style = btn.dataset.style;
+        state.showOld = false;
+        document.querySelectorAll("[data-style]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("btn-show-new").classList.add("active");
+        document.getElementById("btn-show-old").classList.remove("active");
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-badge]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.badge = btn.dataset.badge;
+        document.querySelectorAll("[data-badge]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-ink]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.ink = btn.dataset.ink;
+        document.querySelectorAll("[data-ink]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderAll();
+      });
+    });
+
+    document.getElementById("btn-show-new").addEventListener("click", (e) => {
+      state.showOld = false;
+      e.currentTarget.classList.add("active");
+      document.getElementById("btn-show-old").classList.remove("active");
+      renderAll();
+    });
+
+    document.getElementById("btn-show-old").addEventListener("click", (e) => {
+      state.showOld = true;
+      e.currentTarget.classList.add("active");
+      document.getElementById("btn-show-new").classList.remove("active");
+      renderAll();
+    });
+
+    document.querySelectorAll("#setup-tabs .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setSetupPage(btn.dataset.page));
+    });
+
+    renderAll();
+
+    setInterval(() => {
+      const t = nowHHMM();
+      document.querySelectorAll("[data-live-time]").forEach((el) => { el.textContent = t; });
+    }, 1000);
+  </script>
+</body>
+</html>
