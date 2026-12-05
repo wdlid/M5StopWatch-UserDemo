@@ -53,6 +53,7 @@ view::CompanionMood moodFromSession(gemini::SessionState state)
 
 }  // namespace
 
+AppLauncher::AppLauncher()  = default;
 AppLauncher::~AppLauncher() = default;
 
 void AppLauncher::onLauncherCreate()

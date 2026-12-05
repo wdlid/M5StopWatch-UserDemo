@@ -85,6 +85,8 @@ void MuseHomeView::sheetExec(void* var, int32_t value)
     static_cast<MuseHomeView*>(var)->applySheetY(static_cast<int>(value));
 }
 
+MuseHomeView::MuseHomeView() = default;
+
 MuseHomeView::~MuseHomeView()
 {
     lv_anim_delete(this, MuseHomeView::sheetExec);

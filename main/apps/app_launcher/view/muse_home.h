@@ -35,6 +35,7 @@ enum class CompanionMood {
  */
 class MuseHomeView {
 public:
+    MuseHomeView();
     ~MuseHomeView();
 
     void init(std::vector<mooncake::AppProps_t> appProps);

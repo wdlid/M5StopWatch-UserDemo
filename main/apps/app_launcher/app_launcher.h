@@ -13,6 +13,7 @@
 
 class AppLauncher : public mooncake::templates::AppLauncherBase {
 public:
+    AppLauncher();
     ~AppLauncher();
 
     void onLauncherCreate() override;
