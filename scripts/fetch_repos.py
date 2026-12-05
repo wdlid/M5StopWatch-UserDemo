@@ -6,8 +6,6 @@ import json
 def clone_or_update_repo(
     repo_url, path, ref=None, with_submodules=False, patch_path=None
 ):
-    import os
-
     if not os.path.exists(path):
         cmd = ["git", "clone"]
         if ref:
@@ -47,19 +45,19 @@ def clone_or_update_repo(
 
 
 def fetch_dependencies():
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    config_path = os.path.join(script_dir, "repos.json")
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    config_path = os.path.join(repo_root, "repos.json")
 
     with open(config_path) as f:
         repos = json.load(f)
 
     for repo in repos:
-        repo_path = os.path.join(script_dir, repo["path"])
+        repo_path = os.path.join(repo_root, repo["path"])
         branch = repo.get("branch")
         with_submodules = repo.get("with_submodules", False)
         patch = repo.get("patch")
         if patch and not os.path.isabs(patch):
-            patch = os.path.join(script_dir, patch)
+            patch = os.path.join(repo_root, patch)
         clone_or_update_repo(repo["url"], repo_path, branch, with_submodules, patch)
 
 

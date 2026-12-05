@@ -35,10 +35,12 @@ static const StopwatchView::WidigetState_t _widget_state_paused = {
     "START",
 };
 
-static const int _btn_left_x  = -68;
-static const int _btn_left_y  = -74;
-static const int _btn_right_x = 68;
-static const int _btn_right_y = -74;
+static const int _btn_w       = 88;
+static const int _btn_h       = 36;
+static const int _btn_left_x  = -165;
+static const int _btn_left_y  = -116;
+static const int _btn_right_x = 165;
+static const int _btn_right_y = -116;
 
 static const uint32_t _color_status_bar_clock = 0xCDEBF9;
 static const uint32_t _color_elapsed_time     = 0xD8F2FF;
@@ -47,13 +49,18 @@ static const uint32_t _color_panel_laps       = 0x41484B;
 static const uint32_t _color_no_lap_label     = 0x738086;
 static const uint32_t _color_divider_info     = 0x58646A;
 
-static void apply_button_style(Button* button)
+static void apply_button_style(Button* button, int32_t rotation_01deg)
 {
-    button->setRadius(22);
+    button->setRadius(_btn_h / 2);
     button->setBorderWidth(0);
-    button->setSize(116, 44);
+    button->setSize(_btn_w, _btn_h);
     button->setAlign(LV_ALIGN_CENTER);
-    button->label().setTextFont(&MontserratSemiBold18);
+    button->label().setTextFont(&MontserratSemiBold16);
+
+    lv_obj_t* obj = button->get();
+    lv_obj_set_style_transform_pivot_x(obj, _btn_w / 2, 0);
+    lv_obj_set_style_transform_pivot_y(obj, _btn_h / 2, 0);
+    lv_obj_set_style_transform_rotation(obj, rotation_01deg, 0);
 }
 
 void StopwatchView::init(lv_obj_t* parent)
@@ -71,22 +78,22 @@ void StopwatchView::init(lv_obj_t* parent)
     _label_elapsed_time = std::make_unique<Label>(parent);
     _label_elapsed_time->setTextFont(&lv_font_maple_mono_medium_48);
     _label_elapsed_time->setTextColor(lv_color_hex(GetHAL().getTheme().textPrimary));
-    _label_elapsed_time->align(LV_ALIGN_TOP_MID, 0, 72);
+    _label_elapsed_time->align(LV_ALIGN_TOP_MID, 0, 96);
 
     _btn_left = std::make_unique<Button>(parent);
     _btn_left->onClick().connect([this]() { handle_btn_left_clicked(); });
-    apply_button_style(_btn_left.get());
+    apply_button_style(_btn_left.get(), -550);
 
     _btn_right = std::make_unique<Button>(parent);
     _btn_right->onClick().connect([this]() { handle_btn_right_clicked(); });
-    apply_button_style(_btn_right.get());
+    apply_button_style(_btn_right.get(), 550);
 
     _panel_info = std::make_unique<Container>(parent);
     _panel_info->setBgColor(lv_color_hex(_color_panel_info));
-    _panel_info->align(LV_ALIGN_TOP_MID, 0, 198);
+    _panel_info->align(LV_ALIGN_TOP_MID, 0, 168);
     _panel_info->setPadding(0, 0, 0, 0);
     _panel_info->setBorderWidth(0);
-    _panel_info->setSize(466, 280);
+    _panel_info->setSize(466, 306);
     _panel_info->setRadius(36);
 
     _divider_info = std::make_unique<Container>(_panel_info->get());
@@ -101,15 +108,15 @@ void StopwatchView::init(lv_obj_t* parent)
     _panel_laps->setScrollbarMode(LV_SCROLLBAR_MODE_OFF);
     _panel_laps->setBgColor(lv_color_hex(_color_panel_laps));
     _panel_laps->align(LV_ALIGN_TOP_MID, 0, 24);
-    _panel_laps->setPadding(12, 68, 0, 0);
+    _panel_laps->setPadding(12, 72, 0, 0);
     _panel_laps->setBorderWidth(0);
-    _panel_laps->setSize(466, 244);
+    _panel_laps->setSize(466, 272);
     _panel_laps->setRadius(24);
 
     _no_lap_label = std::make_unique<Label>(_panel_laps->get());
     _no_lap_label->setTextFont(&lv_font_maple_mono_medium_24);
     _no_lap_label->setTextColor(lv_color_hex(_color_no_lap_label));
-    _no_lap_label->align(LV_ALIGN_TOP_MID, 0, 56);
+    _no_lap_label->align(LV_ALIGN_TOP_MID, 0, 68);
     _no_lap_label->setText("NO LAPS");
 
     update_widget_state();

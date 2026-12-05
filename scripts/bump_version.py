@@ -37,7 +37,6 @@ def parse_and_bump(version_str):
 def main():
     repo_root = find_repo_root()
     common_h_path = os.path.join(repo_root, "main", "apps", "common", "common.h")
-    audio_common_h_path = os.path.join(repo_root, "main", "apps", "common", "audio", "common.h")
 
     if not os.path.isfile(common_h_path):
         print(f"Error: {common_h_path} not found!", file=sys.stderr)
@@ -72,13 +71,6 @@ def main():
     new_content = pattern.sub(rf'\g<1>{new_version}\g<3>', content)
     with open(common_h_path, "w", encoding="utf-8") as f:
         f.write(new_content)
-
-    if os.path.isfile(audio_common_h_path):
-        with open(audio_common_h_path, "r", encoding="utf-8") as f:
-            a_content = f.read()
-        a_new_content = pattern.sub(rf'\g<1>{new_version}\g<3>', a_content)
-        with open(audio_common_h_path, "w", encoding="utf-8") as f:
-            f.write(a_new_content)
 
     print(f"OLD_VERSION={old_version}")
     print(f"NEW_VERSION={new_version}")

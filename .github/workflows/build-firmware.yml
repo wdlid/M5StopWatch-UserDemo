@@ -57,9 +57,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add main/apps/common/common.h
-          if [ -f main/apps/common/audio/common.h ]; then
-            git add main/apps/common/audio/common.h
-          fi
 
           git commit -m "chore: bump version to ${NEW_VERSION} [skip ci]"
           git tag -f -a "${NEW_TAG}" -m "Release ${NEW_TAG}"
@@ -197,7 +194,7 @@ jobs:
       - name: Fetch component dependencies
         run: |
           . $IDF_PATH/export.sh
-          python3 ./fetch_repos.py
+          python3 scripts/fetch_repos.py
 
       - name: Build firmware with ESP-IDF
         run: |
