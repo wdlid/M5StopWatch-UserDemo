@@ -56,6 +56,7 @@ void AppStopWatch::onClose()
 {
     mclog::tagInfo(getAppInfo().name, "on close");
 
+    GetHAL().setStopwatchRunning(false);
     _key_manager.reset();
 
     LvglLockGuard lock;

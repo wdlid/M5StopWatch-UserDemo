@@ -72,6 +72,9 @@ GeminiConfig GeminiConfig::loadFromNvs()
     cfg.apiKey          = s.GetString("api_key", cfg.apiKey);
     cfg.wsToken         = s.GetString("ws_token", cfg.wsToken);
     cfg.model           = s.GetString("model", cfg.model);
+    if (cfg.model == "models/gemini-3.8-live" || cfg.model == "gemini-3.8-live") {
+        cfg.model = "models/gemini-4-live";
+    }
     cfg.voice           = s.GetString("voice", cfg.voice);
     cfg.thinking        = s.GetString("thinking", cfg.thinking);
     cfg.binaryAudioMode = s.GetBool("bin_mode", cfg.binaryAudioMode);
@@ -118,10 +121,12 @@ void GeminiLiveClient::start(const GeminiConfig& config)
     _ptt_just_started              = false;
     _ptt_just_ended                = false;
     _setup_complete                = false;
-    _server_turn_finished          = true;
-    _ignore_current_turn_audio     = false;
+    _server_turn_finished           = true;
+    _ignore_current_turn_audio      = false;
     _in_progress_continuation_count = 0;
-    _state                         = SessionState::Connecting;
+    _has_pcm_carry_byte             = false;
+    _pcm_carry_byte                 = 0;
+    _state                          = SessionState::Connecting;
     setStatusText("Connecting...");
 
     esp_wifi_set_ps(WIFI_PS_NONE);
@@ -258,7 +263,7 @@ std::string GeminiLiveClient::buildSetupJson() const
 
     std::string model = _config.model;
     if (model.empty()) {
-        model = "models/gemini-3.8-live";
+        model = "models/gemini-4-live";
     } else if (model.rfind("models/", 0) != 0) {
         model = "models/" + model;
     }
@@ -271,7 +276,7 @@ std::string GeminiLiveClient::buildSetupJson() const
     std::string voice = _config.voice.empty() ? "Leda" : _config.voice;
     genCfg["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] = voice;
 
-    if (model.find("extended-thinking") != std::string::npos) {
+    if (model.find("extended-thinking") != std::string::npos || model.find("gemini-4") != std::string::npos) {
         genCfg["thinkingConfig"]["thinkingLevel"] = (_config.thinking == "HIGH") ? "HIGH" : "LOW";
     }
 
@@ -435,17 +440,18 @@ std::string GeminiLiveClient::executeToolCalls(const std::string& rawJsonText)
 
 void GeminiLiveClient::handleServerBinaryPcm(const uint8_t* data, std::size_t len)
 {
-    if (data == nullptr || len < 2) {
+    if (data == nullptr || len == 0) {
         return;
     }
 
     // Check if binary frame is actually a UTF-8 JSON message (when connected in raw JSON mode)
-    if (data[0] == '{') {
+    if (!_has_pcm_carry_byte && len >= 2 && data[0] == '{') {
         handleServerJson(std::string(reinterpret_cast<const char*>(data), len));
         return;
     }
 
     if (_ptt_active.load() || _ignore_current_turn_audio.load()) {
+        _has_pcm_carry_byte = false;
         return;
     }
 
@@ -456,9 +462,32 @@ void GeminiLiveClient::handleServerBinaryPcm(const uint8_t* data, std::size_t le
         setStatusText("Speaking...");
     }
 
-    const auto* samples     = reinterpret_cast<const int16_t*>(data);
-    const std::size_t count = len / sizeof(int16_t);
-    GetHAL().audioPushStreamPcm(samples, count, 24000);
+    std::size_t offset = 0;
+    if (_has_pcm_carry_byte) {
+        const uint16_t u16    = static_cast<uint16_t>(_pcm_carry_byte) | (static_cast<uint16_t>(data[0]) << 8);
+        const int16_t stitched = static_cast<int16_t>(u16);
+        GetHAL().audioPushStreamPcm(&stitched, 1, 24000);
+        _has_pcm_carry_byte = false;
+        offset              = 1;
+    }
+
+    const std::size_t rem   = len - offset;
+    const std::size_t count = rem / sizeof(int16_t);
+    if (count > 0) {
+        if (((reinterpret_cast<uintptr_t>(data + offset)) & 1U) == 0U) {
+            const auto* samples = reinterpret_cast<const int16_t*>(data + offset);
+            GetHAL().audioPushStreamPcm(samples, count, 24000);
+        } else {
+            std::vector<int16_t> aligned(count);
+            std::memcpy(aligned.data(), data + offset, count * sizeof(int16_t));
+            GetHAL().audioPushStreamPcm(aligned.data(), count, 24000);
+        }
+    }
+
+    if ((rem & 1U) != 0U) {
+        _pcm_carry_byte     = data[len - 1];
+        _has_pcm_carry_byte = true;
+    }
 }
 
 void GeminiLiveClient::handleServerJson(const std::string& jsonText)
@@ -491,7 +520,7 @@ void GeminiLiveClient::handleServerJson(const std::string& jsonText)
 
     if (jsonText.find("\"setupComplete\"") != std::string::npos) {
         if (!_setup_complete.exchange(true)) {
-            mclog::tagInfo(_tag, "setupComplete received! Gemini 3.8 Live ready.");
+            mclog::tagInfo(_tag, "setupComplete received! Gemini 4 Live ready.");
             _server_turn_finished      = true;
             _ignore_current_turn_audio = false;
             _state                     = SessionState::Ready;
@@ -538,6 +567,7 @@ void GeminiLiveClient::handleServerJson(const std::string& jsonText)
                     _server_turn_finished           = true;
                     _ignore_current_turn_audio      = false;
                     _in_progress_continuation_count = 0;
+                    _has_pcm_carry_byte             = false;
                     GetHAL().audioClearStream();
                     if (!_ptt_active.load()) {
                         _state = SessionState::Ready;
@@ -570,6 +600,7 @@ void GeminiLiveClient::handleServerJson(const std::string& jsonText)
 
                 if (is_turn_complete || is_gen_complete) {
                     _server_turn_finished = true;
+                    _has_pcm_carry_byte   = false;
                     const char* status    = sc["interactionStatus"];
                     const bool should_continue_stage2 =
                         is_turn_complete && status != nullptr && std::strcmp(status, "IN_PROGRESS") == 0 &&
@@ -615,8 +646,9 @@ void GeminiLiveClient::taskLoop()
         }
 
         if (!_ws.isConnected()) {
-            _setup_complete = false;
-            _state          = SessionState::Connecting;
+            _setup_complete     = false;
+            _has_pcm_carry_byte = false;
+            _state              = SessionState::Connecting;
             setStatusText("Connecting...");
 
             std::string effective_url = _config.wsUrl;
@@ -662,6 +694,7 @@ void GeminiLiveClient::taskLoop()
         if (_ptt_just_started.exchange(false)) {
             ptt_frames_sent                 = 0;
             _in_progress_continuation_count = 0;
+            _has_pcm_carry_byte             = false;
             appendUserTranscript("", true);
             appendModelTranscript("", true);
         }

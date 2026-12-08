@@ -396,6 +396,82 @@ private:
     bool _test_requested  = false;
 };
 
+class LiftWakeWorker::LiftWakeView {
+public:
+    explicit LiftWakeView(bool initialEnabled) : _current_enabled(initialEnabled)
+    {
+        _panel = create_root_panel();
+
+        auto row = std::make_unique<Container>(_panel->get());
+        row->setSize(356, 82);
+        row->align(LV_ALIGN_TOP_MID, 0, 148);
+        row->setBgColor(lv_color_hex(GetHAL().getTheme().cardBackground));
+        row->setBgOpa(LV_OPA_COVER);
+        row->setBorderWidth(0);
+        row->setShadowWidth(0);
+        row->setRadius(41);
+        row->setPaddingAll(0);
+        row->removeFlag(LV_OBJ_FLAG_SCROLLABLE);
+
+        auto label = std::make_unique<Label>(row->get());
+        label->setText("Lift to Wake");
+        label->setTextFont(&lv_font_montserrat_22);
+        label->setTextColor(lv_color_hex(GetHAL().getTheme().textPrimary));
+        label->align(LV_ALIGN_LEFT_MID, 28, 0);
+
+        auto switch_widget = std::make_unique<Switch>(row->get());
+        switch_widget->align(LV_ALIGN_RIGHT_MID, -24, 0);
+        style_modern_switch(*switch_widget, _current_enabled);
+        switch_widget->onValueChanged().connect([this](bool enabled) { _current_enabled = enabled; });
+
+        _hint_label = std::make_unique<Label>(_panel->get());
+        _hint_label->setText("Wake instantly on desk pick-up.\nAuto-mutes if jostled in bag.");
+        _hint_label->setTextFont(&lv_font_montserrat_16);
+        _hint_label->setTextColor(lv_color_hex(GetHAL().getTheme().textSecondary));
+        _hint_label->setWidth(330);
+        _hint_label->setTextAlign(LV_TEXT_ALIGN_CENTER);
+        _hint_label->setLongMode(LV_LABEL_LONG_MODE_WRAP);
+        _hint_label->align(LV_ALIGN_TOP_MID, 0, 252);
+
+        _label  = std::move(label);
+        _switch = std::move(switch_widget);
+        _row    = std::move(row);
+
+        _action_bar = std::make_unique<view::ArcActionBar>(_panel->get(), "Cancel", "OK", "Lift to Wake");
+    }
+
+    void update()
+    {
+        if (_action_bar) {
+            _action_bar->update();
+        }
+    }
+
+    bool currentEnabled() const
+    {
+        return _current_enabled;
+    }
+
+    bool consumeSaveRequested()
+    {
+        return _action_bar && _action_bar->consumeRightClicked();
+    }
+
+    bool consumeCancelRequested()
+    {
+        return _action_bar && _action_bar->consumeLeftClicked();
+    }
+
+private:
+    std::unique_ptr<Container> _panel;
+    std::unique_ptr<Container> _row;
+    std::unique_ptr<Label> _label;
+    std::unique_ptr<Switch> _switch;
+    std::unique_ptr<Label> _hint_label;
+    std::unique_ptr<view::ArcActionBar> _action_bar;
+    bool _current_enabled = true;
+};
+
 class WifiWorker::WifiConfigView {
 public:
     explicit WifiConfigView(const Hal::WifiStatus& initialStatus)
@@ -888,6 +964,46 @@ EyeCareWorker::~EyeCareWorker()
 {
     if (!_saved) {
         GetHAL().setEyeCareReminder(_initial_enabled, false);
+    }
+}
+
+LiftWakeWorker::LiftWakeWorker()
+{
+    mclog::tagInfo(_tag, "start lift wake worker");
+
+    _applied_enabled = GetHAL().getLiftToWakeEnabled();
+    _initial_enabled = _applied_enabled;
+    _view            = std::make_unique<LiftWakeView>(_applied_enabled);
+}
+
+void LiftWakeWorker::update()
+{
+    if (!_view) {
+        return;
+    }
+    _view->update();
+
+    if (_applied_enabled != _view->currentEnabled()) {
+        GetHAL().setLiftToWakeEnabled(_view->currentEnabled(), false);
+        _applied_enabled = _view->currentEnabled();
+    }
+
+    if (_view->consumeCancelRequested()) {
+        _is_done = true;
+        return;
+    }
+
+    if (_view->consumeSaveRequested()) {
+        GetHAL().setLiftToWakeEnabled(_view->currentEnabled(), true);
+        _saved   = true;
+        _is_done = true;
+    }
+}
+
+LiftWakeWorker::~LiftWakeWorker()
+{
+    if (!_saved) {
+        GetHAL().setLiftToWakeEnabled(_initial_enabled, false);
     }
 }
 

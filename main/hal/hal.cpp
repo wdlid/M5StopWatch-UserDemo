@@ -95,8 +95,16 @@ void Hal::feedTheDog()
     wifi_tick();
     display_tick();
     eye_care_tick();
-    // Soft-standby: poll less often to cut CPU wakeups before deep sleep.
-    vTaskDelay(pdMS_TO_TICKS(isScreenSleeping() ? 100 : 5));
+
+    if (isScreenSleeping()) {
+        // Yield briefly so idle watchdogs are fed before stalling CPUs in hardware light sleep
+        vTaskDelay(pdMS_TO_TICKS(5));
+        if (isScreenSleeping() && !isPowerOffRequested()) {
+            enterLightSleepSlice();
+        }
+    } else {
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
 }
 
 std::array<uint8_t, 6> Hal::getFactoryMac()

@@ -204,10 +204,14 @@ public:
     int getBackLightBrightness(bool loadFromSettings = false);
     void setScreenTimeout(uint32_t seconds, bool saveToSettings = true);
     uint32_t getScreenTimeout(bool loadFromSettings = false);
+    void setLiftToWakeEnabled(bool enabled, bool saveToSettings = true);
+    bool getLiftToWakeEnabled(bool loadFromSettings = false);
     bool isScreenSleeping() const;
+    void setStopwatchRunning(bool running);
+    bool isStopwatchRunning() const;
     uint32_t getLastWakeTime() const;
     void sleepScreen();
-    void wakeScreen();
+    void wakeScreen(bool userInteractive = true);
     void resetActivityTimer();
     void display_tick();
 
@@ -274,6 +278,7 @@ public:
         float gyroZ  = 0.0f;
     };
     void updateImuData();
+    void releaseImuActiveMode();
     const ImuData& getImuData() const
     {
         return _imu_data;
@@ -340,7 +345,7 @@ public:
     WifiStatus getWifiStatus();
     void wifi_enter_badge_ap();
     void wifi_exit_badge_ap();
-    void wifi_on_screen_wake();
+    void wifi_on_screen_wake(bool userInteractive = true);
 
     /* ---------------------------------- Badge --------------------------------- */
     bool loadBadgeImage(lv_obj_t* image);
@@ -397,6 +402,7 @@ private:
     int _bl_brightness = 80;
     int _spk_volume    = 80;
     std::atomic<bool> _poweroff_requested{false};
+    std::atomic<bool> _stopwatch_running{false};
 
     void i2c_init();
     void i2c_detect();
@@ -413,12 +419,20 @@ private:
     void lvgl_init();
     void audio_init();
     void imu_init();
+    void imu_enter_standby(bool enableMotionWake);
+    void imu_exit_standby();
+    bool imu_check_motion_wake();
+    void imu_note_user_interaction();
     void rtc_init();
     void button_init();
     void fs_init();
     void wifi_init();
     void wifi_tick();
+    void wifi_suspend_for_standby();
     void wifi_stop_for_deep_sleep();
+    void pmic_configure_standby_irq(bool enableImuIrq);
+    void pmic_clear_standby_irq();
+    void enterLightSleepSlice();
     void enterDeepSleepStandby();
     uint32_t secondsUntilNextAlarmWakeup();
     uint32_t secondsUntilNextEyeCareWakeup();

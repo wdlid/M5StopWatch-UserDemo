@@ -118,14 +118,14 @@ void bat_reading_task(void* param)
     mclog::tagInfo(_tag, "start bat reading task");
 
     while (true) {
-        if (_pm1 && !_shutting_down.load()) {
+        if (_pm1 && !_shutting_down.load() && !GetHAL().isScreenSleeping()) {
             uint16_t battery_mv = 0;
             if (_pm1->readVbat(&battery_mv) == M5PM1_OK) {
                 update_bat_level_from_mv(battery_mv);
             }
         }
 
-        const uint32_t period_ms = GetHAL().isScreenSleeping() ? 5000U : _bat_reading_period_ms;
+        const uint32_t period_ms = GetHAL().isScreenSleeping() ? 60000U : _bat_reading_period_ms;
         vTaskDelay(pdMS_TO_TICKS(period_ms));
     }
 }
@@ -173,6 +173,20 @@ void Hal::pmic_init()
     _pm1->setSingleResetDisable(true);
     _pm1->setDoubleOffDisable(true);
 
+    // Configure PMG0 (RTC + BMI270 INT1) as falling-edge IRQ input and PMG1 (ESP32 GPIO12) as IRQ output
+    _pm1->irqSetSysMaskAll(M5PM1_IRQ_MASK_ENABLE);
+    _pm1->irqSetGpioMaskAll(M5PM1_IRQ_MASK_ENABLE);
+    _pm1->irqSetBtnMaskAll(M5PM1_IRQ_MASK_ENABLE);
+    _pm1->gpioSetFunc(PMG0_RTC_IMU_INT, M5PM1_GPIO_FUNC_IRQ);
+    _pm1->gpioSetMode(PMG0_RTC_IMU_INT, M5PM1_GPIO_MODE_INPUT);
+    _pm1->gpioSetPull(PMG0_RTC_IMU_INT, M5PM1_GPIO_PULL_UP);
+    _pm1->gpioSetWakeEdge(PMG0_RTC_IMU_INT, M5PM1_GPIO_WAKE_FALLING);
+    _pm1->gpioSetFunc(PMG1_G12_PY_IRQ, M5PM1_GPIO_FUNC_IRQ);
+
+    gpio_reset_pin(GPIO_NUM_12);
+    gpio_set_direction(GPIO_NUM_12, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(GPIO_NUM_12, GPIO_PULLUP_ONLY);
+
     uint16_t battery_mv = 0;
     if (_pm1->readVbat(&battery_mv) == M5PM1_OK) {
         update_bat_level_from_mv(battery_mv);
@@ -200,6 +214,143 @@ bool Hal::pmic_get_double_click_flag()
         return (status & 0x04) != 0;
     }
     return false;
+}
+
+void Hal::pmic_configure_standby_irq(bool enableImuIrq)
+{
+    if (!_pm1) {
+        return;
+    }
+
+    _pm1->irqSetSysMaskAll(M5PM1_IRQ_MASK_ENABLE);
+    _pm1->irqSetGpioMaskAll(M5PM1_IRQ_MASK_ENABLE);
+    _pm1->irqSetBtnMaskAll(M5PM1_IRQ_MASK_ENABLE);
+
+    // Unmask PM1 power button click/wake IRQ so pressing PWR button pulls GPIO12 low immediately
+    _pm1->irqSetBtnMask(M5PM1_IRQ_BTN_CLICK, M5PM1_IRQ_MASK_DISABLE);
+    _pm1->irqSetBtnMask(M5PM1_IRQ_BTN_WAKE, M5PM1_IRQ_MASK_DISABLE);
+
+    if (enableImuIrq) {
+        _pm1->gpioSetFunc(PMG0_RTC_IMU_INT, M5PM1_GPIO_FUNC_IRQ);
+        _pm1->gpioSetMode(PMG0_RTC_IMU_INT, M5PM1_GPIO_MODE_INPUT);
+        _pm1->gpioSetPull(PMG0_RTC_IMU_INT, M5PM1_GPIO_PULL_UP);
+        _pm1->gpioSetWakeEdge(PMG0_RTC_IMU_INT, M5PM1_GPIO_WAKE_FALLING);
+        _pm1->irqSetGpioMask(M5PM1_IRQ_GPIO0, M5PM1_IRQ_MASK_DISABLE);
+    }
+
+    _pm1->gpioSetFunc(PMG1_G12_PY_IRQ, M5PM1_GPIO_FUNC_IRQ);
+    _pm1->irqClearGpioAll();
+    _pm1->irqClearBtnAll();
+    _pm1->irqClearSysAll();
+}
+
+void Hal::pmic_clear_standby_irq()
+{
+    if (!_pm1) {
+        return;
+    }
+    _pm1->irqClearGpioAll();
+    _pm1->irqClearBtnAll();
+    _pm1->irqClearSysAll();
+}
+
+void Hal::enterLightSleepSlice()
+{
+    if (!isScreenSleeping() || _shutting_down.load()) {
+        return;
+    }
+
+    // Do not enter hardware light sleep when Wi-Fi AP/OTA or audio DMA is actively running
+    if (isOtaRunning() || isAudioPlaying()) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        return;
+    }
+    const auto wifi = getWifiStatus();
+    if (wifi.badgeMode || wifi.configMode || wifi.mode == WifiMode::Connecting || wifi.connected) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        return;
+    }
+
+    // Check if any wake button is already held before sleeping
+    if (!gpio_get_level(GPIO_NUM_0) || !gpio_get_level(GPIO_NUM_1) || !gpio_get_level(GPIO_NUM_2) ||
+        pmic_get_pwr_btn_state()) {
+        updateButtonStates();
+        return;
+    }
+
+    // If GPIO12 (PM1 IRQ line) is already asserted low, clear/service pending IMU or button IRQ first
+    if (!gpio_get_level(GPIO_NUM_12)) {
+        if (getLiftToWakeEnabled() && imu_check_motion_wake()) {
+            pmic_clear_standby_irq();
+            wakeScreen(false);
+            return;
+        }
+        pmic_clear_standby_irq();
+        if (pmic_get_pwr_btn_state()) {
+            updateButtonStates();
+            return;
+        }
+    }
+
+    // Compute sleep slice duration: wake early for alarms / eye-care, capped at 10s for periodic housekeeping
+    uint32_t sleep_ms             = 10000;
+    const uint32_t alarm_wake_sec = secondsUntilNextAlarmWakeup();
+    const uint32_t eye_wake_sec   = secondsUntilNextEyeCareWakeup();
+    if (alarm_wake_sec != 0) {
+        sleep_ms = std::min<uint32_t>(sleep_ms, alarm_wake_sec * 1000U);
+    }
+    if (eye_wake_sec != 0) {
+        sleep_ms = std::min<uint32_t>(sleep_ms, eye_wake_sec * 1000U);
+    }
+    sleep_ms = std::max<uint32_t>(sleep_ms, 100U);
+
+    // Configure low-level GPIO wakeup on BOOT(0), BTN_B(1), BTN_A(2), and PM1_IRQ(12)
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);
+    gpio_wakeup_enable(GPIO_NUM_1, GPIO_INTR_LOW_LEVEL);
+    gpio_wakeup_enable(GPIO_NUM_2, GPIO_INTR_LOW_LEVEL);
+    if (gpio_get_level(GPIO_NUM_12) != 0) {
+        gpio_wakeup_enable(GPIO_NUM_12, GPIO_INTR_LOW_LEVEL);
+    }
+    esp_sleep_enable_gpio_wakeup();
+    esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(sleep_ms) * 1000ULL);
+
+    esp_light_sleep_start();
+
+    gpio_wakeup_disable(GPIO_NUM_0);
+    gpio_wakeup_disable(GPIO_NUM_1);
+    gpio_wakeup_disable(GPIO_NUM_2);
+    gpio_wakeup_disable(GPIO_NUM_12);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+
+    // Refresh battery filter occasionally on wake without waking a background task
+    static uint32_t last_standby_bat_ms = 0;
+    const uint32_t now_ms               = millis();
+    if (now_ms - last_standby_bat_ms >= 30000U) {
+        last_standby_bat_ms   = now_ms;
+        const uint16_t bat_mv = read_battery_mv();
+        if (bat_mv > 0) {
+            update_bat_level_from_mv(bat_mv);
+        }
+    }
+
+    // Service buttons first (direct user interaction)
+    updateButtonStates();
+    if (!isScreenSleeping()) {
+        pmic_clear_standby_irq();
+        return;
+    }
+
+    // Check BMI270 Any-Motion + posture filter if Lift-to-Wake is enabled
+    if (getLiftToWakeEnabled() && imu_check_motion_wake()) {
+        pmic_clear_standby_irq();
+        wakeScreen(false);
+        return;
+    }
+
+    if (!gpio_get_level(GPIO_NUM_12)) {
+        pmic_clear_standby_irq();
+    }
 }
 
 void Hal::requestPowerOff()
@@ -443,6 +594,8 @@ void Hal::enterDeepSleepStandby()
     setPowerLed(false);
     wifi_stop_for_deep_sleep();
     audio_enter_standby();
+    imu_enter_standby(false);
+    pmic_configure_standby_irq(false);
     ioe_power_off();
 
     // Wait for buttons released so ext1 does not bounce awake immediately.
@@ -450,6 +603,7 @@ void Hal::enterDeepSleepStandby()
            pmic_get_pwr_btn_state()) {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
+    pmic_clear_standby_irq();
     vTaskDelay(pdMS_TO_TICKS(50));
 
     const gpio_num_t wake_pins[] = {GPIO_NUM_0, GPIO_NUM_1, GPIO_NUM_2};
@@ -461,6 +615,7 @@ void Hal::enterDeepSleepStandby()
         rtc_gpio_pulldown_dis(pin);
         ext1_mask |= 1ULL << pin;
     }
+
     esp_sleep_enable_ext1_wakeup(ext1_mask, ESP_EXT1_WAKEUP_ANY_LOW);
 
     if (timer_wake_sec >= _min_deep_sleep_sec) {

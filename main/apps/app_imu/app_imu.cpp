@@ -87,6 +87,7 @@ void AppImu::onClose()
     mclog::tagInfo(getAppInfo().name, "on close");
 
     _key_manager.reset();
+    GetHAL().releaseImuActiveMode();
 
     LvglLockGuard lock;
 

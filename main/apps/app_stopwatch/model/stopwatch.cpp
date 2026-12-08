@@ -14,6 +14,7 @@ void Stopwatch::start()
     if (_state == State_t::Stopped || _state == State_t::Paused) {
         _start_time = millis();
         _state      = State_t::Running;
+        GetHAL().setStopwatchRunning(true);
     }
 }
 
@@ -22,6 +23,7 @@ void Stopwatch::pause()
     if (_state == State_t::Running) {
         _elapsed_time += millis() - _start_time;
         _state = State_t::Paused;
+        GetHAL().setStopwatchRunning(false);
     }
 }
 
@@ -31,6 +33,7 @@ void Stopwatch::reset()
     _elapsed_time = 0;
     _laps.clear();
     _state = State_t::Stopped;
+    GetHAL().setStopwatchRunning(false);
 }
 
 void Stopwatch::lap()

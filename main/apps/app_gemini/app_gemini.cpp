@@ -31,9 +31,11 @@ void AppGemini::onOpen()
     _is_talking_active = false;
     _talk_release_ms   = 0;
 
-    // Ensure Wi-Fi is enabled when opening Gemini Live
+    // Ensure Wi-Fi is enabled (and resumed if suspended from a passive lift-wake) when opening Gemini Live
     if (!GetHAL().isWifiEnabled()) {
         GetHAL().setWifiEnabled(true, true);
+    } else {
+        GetHAL().wifi_on_screen_wake(true);
     }
 
     // Ensure speaker PA and global volume from system settings are applied

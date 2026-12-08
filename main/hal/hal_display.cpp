@@ -22,6 +22,7 @@
 static const std::string_view _tag = "HAL-Display";
 
 static SemaphoreHandle_t xGuiSemaphore;
+static TaskHandle_t _lvgl_task_handle        = nullptr;
 static std::atomic<bool> _lvgl_update_enabled = false;
 
 namespace {
@@ -218,14 +219,19 @@ static std::unique_ptr<M5StopWatch> _display;
 static std::unique_ptr<LGFX_Sprite> _canvas;
 static std::unique_ptr<Cst820> _cst820;
 
-static bool _screen_sleeping           = false;
-static uint32_t _screen_timeout_sec    = 30;
-static uint32_t _last_activity_time    = 0;
-static uint32_t _last_wake_time        = 0;
-static uint32_t _screen_sleep_start_ms = 0;
+static bool _screen_sleeping            = false;
+static uint32_t _screen_timeout_sec     = 30;
+static uint32_t _last_activity_time     = 0;
+static uint32_t _last_wake_time         = 0;
+static uint32_t _screen_sleep_start_ms  = 0;
+static bool _motion_quick_sleep_active  = false;
 
-// Soft-standby window after screen sleep before entering deep sleep.
-static constexpr uint32_t _deep_sleep_after_ms = 30000;
+// Hardware light-sleep standby window before falling back to cold-boot deep sleep:
+// - 4 hours when Lift-to-Wake is enabled (whole desktop work session with <50ms instant pick-up wake)
+// - 10 minutes when Lift-to-Wake is disabled
+static constexpr uint32_t _deep_sleep_after_lift_ms   = 4U * 60U * 60U * 1000U;
+static constexpr uint32_t _deep_sleep_after_nolift_ms = 10U * 60U * 1000U;
+static constexpr uint32_t _motion_quick_timeout_ms    = 8000U;
 
 static std::atomic<Hal::ColorTemp> _color_temp = Hal::ColorTemp::Cool;
 static uint16_t _lut_r[32];
@@ -510,6 +516,16 @@ bool Hal::isScreenSleeping() const
     return _screen_sleeping;
 }
 
+void Hal::setStopwatchRunning(bool running)
+{
+    _stopwatch_running.store(running, std::memory_order_release);
+}
+
+bool Hal::isStopwatchRunning() const
+{
+    return _stopwatch_running.load(std::memory_order_acquire);
+}
+
 uint32_t Hal::getLastWakeTime() const
 {
     return _last_wake_time;
@@ -520,8 +536,9 @@ void Hal::sleepScreen()
     if (_screen_sleeping) {
         return;
     }
-    _screen_sleeping       = true;
-    _screen_sleep_start_ms = millis();
+    _screen_sleeping           = true;
+    _motion_quick_sleep_active = false;
+    _screen_sleep_start_ms     = millis();
     stopLvglUpdate();
     {
         // Wait out any concurrent lv_timer_handler/flush before sleeping the
@@ -539,56 +556,101 @@ void Hal::sleepScreen()
     if (!isAudioPlaying()) {
         audio_enter_standby();
     }
+    wifi_suspend_for_standby();
+    const bool motion_wake        = getLiftToWakeEnabled();
+    const uint32_t deep_after_min = (motion_wake ? _deep_sleep_after_lift_ms : _deep_sleep_after_nolift_ms) / 60000U;
+    imu_enter_standby(motion_wake);
+    pmic_configure_standby_irq(motion_wake);
     setPowerLed(false);
     button_on_sleep();
-    mclog::tagInfo(_tag, "screen sleep (deep sleep in {}s if idle)", _deep_sleep_after_ms / 1000);
+    mclog::tagInfo(_tag, "screen sleep (light sleep standby, lift_wake={}, deep sleep in {}m if idle)",
+                   motion_wake, deep_after_min);
 }
 
-void Hal::wakeScreen()
+void Hal::wakeScreen(bool userInteractive)
 {
     if (!_screen_sleeping) {
         return;
     }
-    _screen_sleeping       = false;
-    _screen_sleep_start_ms = 0;
-    _last_activity_time    = millis();
-    _last_wake_time        = _last_activity_time;
+    _screen_sleeping           = false;
+    _screen_sleep_start_ms     = 0;
+    _motion_quick_sleep_active = !userInteractive;
+    _last_activity_time        = millis();
+    _last_wake_time            = _last_activity_time;
+    if (userInteractive) {
+        imu_note_user_interaction();
+    }
+    imu_exit_standby();
+    pmic_clear_standby_irq();
     ioe_tp_reset();
     if (_display) {
         _display->setSleep(false);
-        int set_target = uitk::map_range(_bl_brightness, 0, 100, 0, 255);
-        _display->setBrightness(set_target);
+    }
+    // Render one fresh frame while panel brightness is still 0 so clock hands/digits never flash stale time
+    startLvglUpdate();
+    {
+        LvglDrainGuard drain;
+        if (lv_is_initialized()) {
+            lv_obj_invalidate(lv_screen_active());
+            lv_refr_now(nullptr);
+        }
+        if (_display) {
+            int set_target = uitk::map_range(_bl_brightness, 0, 100, 0, 255);
+            _display->setBrightness(set_target);
+        }
     }
     audio_exit_standby();
     setPowerLed(false);
-    startLvglUpdate();
-    mclog::tagInfo(_tag, "screen wake");
+    mclog::tagInfo(_tag, "screen wake (interactive={})", userInteractive);
 
-    wifi_on_screen_wake();
+    wifi_on_screen_wake(userInteractive);
 }
 
 void Hal::resetActivityTimer()
 {
     _last_activity_time = millis();
+    if (_motion_quick_sleep_active) {
+        _motion_quick_sleep_active = false;
+        wifi_on_screen_wake(true);
+    }
+    imu_note_user_interaction();
 }
 
 void Hal::display_tick()
 {
     if (_screen_sleeping) {
-        if (isOtaRunning() || isAudioPlaying()) {
+        if (isOtaRunning() || isAudioPlaying() || isStopwatchRunning()) {
+            // Keep stopwatch timing alive in light sleep without resetting into deep sleep
+            if (isStopwatchRunning()) {
+                _screen_sleep_start_ms = millis();
+            }
             return;
         }
         const auto wifi = getWifiStatus();
         if (wifi.badgeMode || wifi.configMode) {
             return;
         }
+        const uint32_t deep_sleep_after =
+            getLiftToWakeEnabled() ? _deep_sleep_after_lift_ms : _deep_sleep_after_nolift_ms;
         if (_screen_sleep_start_ms != 0 &&
-            millis() - _screen_sleep_start_ms >= _deep_sleep_after_ms) {
+            millis() - _screen_sleep_start_ms >= deep_sleep_after) {
             enterDeepSleepStandby();
             // Returned => deferred (e.g. alarm soon). Retry after another soft-standby window.
             _screen_sleep_start_ms = millis();
         }
         return;
+    }
+
+    if (_motion_quick_sleep_active) {
+        const uint32_t quick_limit =
+            (_screen_timeout_sec != 0) ? std::min<uint32_t>(_screen_timeout_sec * 1000U, _motion_quick_timeout_ms)
+                                       : _motion_quick_timeout_ms;
+        if (millis() - _last_activity_time >= quick_limit) {
+            if (!isOtaRunning()) {
+                sleepScreen();
+            }
+            return;
+        }
     }
 
     if (_screen_timeout_sec == 0) {
@@ -670,7 +732,7 @@ static void lvgl_rtos_task(void *pvParameter)
     (void)pvParameter;
     while (1) {
         if (!_lvgl_update_enabled) {
-            vTaskDelay(pdMS_TO_TICKS(50));
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
         uint32_t time_till_next = 5;
@@ -799,7 +861,7 @@ void Hal::lvgl_init()
 
     xGuiSemaphore = xSemaphoreCreateMutex();
     lv_tick_set_cb(lvgl_tick_get_cb);
-    xTaskCreatePinnedToCore(lvgl_rtos_task, "lvgl_rtos_task", 4096 * 4, NULL, 5, NULL, 1);
+    xTaskCreatePinnedToCore(lvgl_rtos_task, "lvgl_rtos_task", 4096 * 4, NULL, 5, &_lvgl_task_handle, 1);
 
     startLvglUpdate();
 
@@ -829,6 +891,9 @@ void Hal::lvglUnlock()
 void Hal::startLvglUpdate()
 {
     _lvgl_update_enabled = true;
+    if (_lvgl_task_handle != nullptr) {
+        xTaskNotifyGive(_lvgl_task_handle);
+    }
 }
 
 void Hal::stopLvglUpdate()

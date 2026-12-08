@@ -151,6 +151,25 @@ private:
  * @brief
  *
  */
+class LiftWakeWorker : public WorkerBase {
+public:
+    LiftWakeWorker();
+    ~LiftWakeWorker();
+    void update() override;
+
+private:
+    class LiftWakeView;
+
+    std::unique_ptr<LiftWakeView> _view;
+    bool _applied_enabled = true;
+    bool _initial_enabled = true;
+    bool _saved           = false;
+};
+
+/**
+ * @brief
+ *
+ */
 class WifiWorker : public WorkerBase {
 public:
     WifiWorker();

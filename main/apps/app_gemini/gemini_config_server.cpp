@@ -217,7 +217,7 @@ const char GEMINI_CONFIG_HTML[] = R"rawliteral(<!DOCTYPE html>
       <svg viewBox="0 0 24 24"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
       M5StopWatch · Live Audio
     </div>
-    <h1>Gemini 3.8 实时语音网关</h1>
+    <h1>Gemini 4 实时语音网关</h1>
     <p>Anthropic 质感配色与排版 · 支持 Cloudflare Worker 二进制穿透与 DoH 加速</p>
   </div>
 
@@ -258,7 +258,7 @@ const char GEMINI_CONFIG_HTML[] = R"rawliteral(<!DOCTYPE html>
 
     <div class="form-group">
       <label>模型名称 (Model Identifier)</label>
-      <input type="text" id="model" class="mono" placeholder="models/gemini-3.8-live">
+      <input type="text" id="model" class="mono" placeholder="models/gemini-4-live">
     </div>
 
     <div class="form-group">
@@ -357,7 +357,7 @@ async function loadConfig() {
     document.getElementById('bin_mode').checked = d.binaryAudioMode !== false;
     document.getElementById('ws_token').value = d.wsToken || '';
     document.getElementById('api_key').value = d.apiKey || '';
-    document.getElementById('model').value = d.model || 'models/gemini-3.8-live';
+    document.getElementById('model').value = d.model || 'models/gemini-4-live';
     document.getElementById('thinking').value = d.thinking || 'LOW';
     document.getElementById('voice').value = d.voice || 'Leda';
     document.getElementById('prompt').value = d.systemPrompt || '';

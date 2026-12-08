@@ -3120,7 +3120,7 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
     {.bitmap_index = 17605, .adv_w = 926, .box_w = 52, .box_h = 75, .ofs_x = 2, .ofs_y = 0},
     {.bitmap_index = 19555, .adv_w = 1056, .box_w = 56, .box_h = 77, .ofs_x = 5, .ofs_y = -1},
     {.bitmap_index = 21711, .adv_w = 1055, .box_w = 56, .box_h = 77, .ofs_x = 5, .ofs_y = -1},
-    {.bitmap_index = 23867, .adv_w = 426, .box_w = 17, .box_h = 56, .ofs_x = 5, .ofs_y = -1}
+    {.bitmap_index = 23867, .adv_w = 426, .box_w = 17, .box_h = 56, .ofs_x = 5, .ofs_y = 9} /* ':' vertically centered with digits */
 };
 
 /*---------------------

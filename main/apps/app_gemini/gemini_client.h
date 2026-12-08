@@ -31,7 +31,7 @@ struct GeminiConfig {
     std::string wsUrl      = "wss://xiaozhi-gemini-live-gateway.testad.workers.dev/ws?mode=binary";
     std::string apiKey     = "";
     std::string wsToken    = "";
-    std::string model      = "models/gemini-3.8-live";
+    std::string model      = "models/gemini-4-live";
     std::string voice      = "Leda";
     std::string thinking   = "LOW";
     bool binaryAudioMode   = true;
@@ -99,8 +99,10 @@ private:
     std::atomic<bool> _setup_complete{false};
     std::atomic<bool> _server_turn_finished{true};
     std::atomic<bool> _ignore_current_turn_audio{false};
-    TickType_t _ignore_audio_start_tick    = 0;
+    TickType_t _ignore_audio_start_tick     = 0;
     uint8_t _in_progress_continuation_count = 0;
+    bool _has_pcm_carry_byte                = false;
+    uint8_t _pcm_carry_byte                 = 0;
 
     TaskHandle_t _task_handle = nullptr;
     EchWebSocketClient _ws;

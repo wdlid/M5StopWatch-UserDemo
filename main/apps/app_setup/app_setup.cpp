@@ -241,6 +241,15 @@ view::SelectMenuPage::Config AppSetup::build_menu_config(MenuPageId page)
                 &icon_setup_timeout,
             },
             {
+                "Lift to Wake",
+                GetHAL().getLiftToWakeEnabled() ? "On (Desk Mode)" : "Off",
+                nullptr,
+                0x4FC3F7,
+                true,
+                [launch_worker]() { launch_worker([]() { return std::make_unique<LiftWakeWorker>(); }); },
+                &icon_setup_display,
+            },
+            {
                 "Color Temp",
                 format_color_temp(GetHAL().getColorTemperature()),
                 nullptr,

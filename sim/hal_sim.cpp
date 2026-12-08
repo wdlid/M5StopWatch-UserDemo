@@ -47,6 +47,7 @@ static Hal::ThemeMode _sim_theme_mode = Hal::ThemeMode::Light;
 static int _sim_clock_face_index      = 0;
 static Hal::ColorTemp _sim_color_temp = Hal::ColorTemp::Cool;
 static uint32_t _sim_screen_timeout   = 30;
+static bool _sim_lift_wake            = true;
 static std::string _sim_timezone      = "UTC0";
 static bool _sim_wifi_enabled         = true;
 static bool _sim_eyecare              = false;
@@ -116,10 +117,14 @@ void Hal::setBackLightBrightness(int brightness, bool) { _bl_brightness = std::c
 int Hal::getBackLightBrightness(bool) { return _bl_brightness; }
 void Hal::setScreenTimeout(uint32_t seconds, bool) { _sim_screen_timeout = seconds; }
 uint32_t Hal::getScreenTimeout(bool) { return _sim_screen_timeout; }
+void Hal::setLiftToWakeEnabled(bool enabled, bool) { _sim_lift_wake = enabled; }
+bool Hal::getLiftToWakeEnabled(bool) { return _sim_lift_wake; }
 bool Hal::isScreenSleeping() const { return false; }
+void Hal::setStopwatchRunning(bool running) { _stopwatch_running.store(running); }
+bool Hal::isStopwatchRunning() const { return _stopwatch_running.load(); }
 uint32_t Hal::getLastWakeTime() const { return 0; }
 void Hal::sleepScreen() {}
-void Hal::wakeScreen() {}
+void Hal::wakeScreen(bool) {}
 void Hal::resetActivityTimer() {}
 void Hal::display_tick() {}
 
@@ -171,6 +176,8 @@ void Hal::updateImuData()
     _imu_data.gyroY  = 10.0f * std::cos(t * 1.1f);
     _imu_data.gyroZ  = 5.0f * std::sin(t * 0.5f);
 }
+
+void Hal::releaseImuActiveMode() {}
 
 void Hal::syncRtcTimeToSystem() {}
 void Hal::syncSystemTimeToRtc() {}
@@ -239,7 +246,7 @@ Hal::WifiStatus Hal::getWifiStatus()
 
 void Hal::wifi_enter_badge_ap() {}
 void Hal::wifi_exit_badge_ap() {}
-void Hal::wifi_on_screen_wake() {}
+void Hal::wifi_on_screen_wake(bool) {}
 
 bool Hal::loadBadgeImage(lv_obj_t*) { return false; }
 bool Hal::loadNextBadgeImage(lv_obj_t*) { return false; }

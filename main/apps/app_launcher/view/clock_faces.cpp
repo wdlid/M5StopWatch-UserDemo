@@ -677,12 +677,12 @@ void ClockFacesView::applyTheme()
 
     lv_obj_set_style_bg_color(_root, lv_color_hex(theme.background), 0);
 
-    /* ---- Face 0: Authentic Amazon Echo Time (Dark: 1B Smoked Rose Quartz on Pure #000000 AMOLED) ---- */
+    /* ---- Face 0: Authentic Amazon Echo Time (Dark: Custom Palette on Pure #000000 AMOLED) ---- */
     const uint32_t echo_bg       = is_light ? 0xF7EAEB : 0x000000;
-    const uint32_t echo_num_col  = is_light ? 0x6B1329 : 0xB596A1;
-    const uint32_t echo_hour_col = is_light ? 0xF28E9C : 0xCF7A8C;
-    const uint32_t echo_min_col  = is_light ? 0xD63B54 : 0xBE3A52;
-    const uint32_t echo_sec_col  = is_light ? 0x1EA2D6 : 0x3A9AB8;
+    const uint32_t echo_num_col  = is_light ? 0x6B1329 : 0xCB2A62;
+    const uint32_t echo_hour_col = is_light ? 0xF28E9C : 0x6C57B7;
+    const uint32_t echo_min_col  = is_light ? 0xD63B54 : 0x3F89A2;
+    const uint32_t echo_sec_col  = is_light ? 0x1EA2D6 : 0x9E0000;
 
     lv_obj_set_style_bg_color(_echo.page, lv_color_hex(echo_bg), 0);
     lv_obj_set_style_text_color(_echo.num_12, lv_color_hex(echo_num_col), 0);
@@ -693,15 +693,15 @@ void ClockFacesView::applyTheme()
     lv_obj_set_style_line_color(_echo.min_hand, lv_color_hex(echo_min_col), 0);
     lv_obj_set_style_line_color(_echo.hour_hand, lv_color_hex(echo_hour_col), 0);
 
-    /* ---- Face 1: Echo Halo (2D Misted Titanium & Ice-Teal Dual-Hierarchy) ---- */
+    /* ---- Face 1: Echo Halo (Custom Dual-Tone Typography) ---- */
     const uint32_t halo_accent      = is_light ? 0xD97757 : 0x2DD4BF;
     const uint32_t halo_tip         = is_light ? 0xC84B28 : 0x7DD3FC;
-    const uint32_t halo_hour_col    = is_light ? 0x363128 : 0xCDD5DF;
+    const uint32_t halo_hour_col    = is_light ? 0xD5485D : 0xC91D78;
     const uint32_t halo_colon_col   = is_light ? 0x9C8B70 : 0x5E7285;
-    const uint32_t halo_min_col     = is_light ? 0xBE5B38 : 0x7CC4BC;
-    const uint32_t halo_date_col    = is_light ? 0x756A54 : 0x7F8C9A;
+    const uint32_t halo_min_col     = is_light ? 0x4A892F : 0x7CC4BC;
+    const uint32_t halo_date_col    = is_light ? 0x007CF0 : 0xFA0000;
     const uint32_t halo_temp_col    = is_light ? 0x3D372D : 0xBFC7D1;
-    const uint32_t halo_wind_col    = is_light ? 0x756A54 : 0x7A8694;
+    const uint32_t halo_wind_col    = is_light ? 0x007CF0 : 0xFA0000;
     const uint32_t halo_dock_bg     = is_light ? 0xFCF4D4 : 0x13171D;
     const uint32_t halo_dock_border = is_light ? 0xE4D39B : 0x252D38;
 

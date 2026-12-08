@@ -73,11 +73,13 @@ public:
                 _sntp_sync_requested = false;
             }
 
-            // Standby Wi-Fi auto-sleep: Stop Wi-Fi 15 seconds after screen sleeps
-            if (_wifi_enabled && !_wifi_suspended && !_badge_active && GetHAL().isScreenSleeping()) {
+            // Standby Wi-Fi auto-sleep: Stop station Wi-Fi shortly after screen sleeps
+            // (Skip when ConfigAP or BadgeAP is active so phone provisioning stays online)
+            if (_wifi_enabled && !_wifi_suspended && !_badge_active && _status.mode != Hal::WifiMode::ConfigAp &&
+                GetHAL().isScreenSleeping()) {
                 if (_screen_sleep_start_ms == 0) {
                     _screen_sleep_start_ms = now;
-                } else if (now - _screen_sleep_start_ms >= 15000) {  // 15 seconds
+                } else if (now - _screen_sleep_start_ms >= 2000) {
                     if (!GetHAL().isOtaRunning()) {
                         should_suspend_wifi = true;
                         _wifi_suspended     = true;
@@ -207,20 +209,46 @@ public:
         }
     }
 
-    void on_screen_wake()
+    void on_screen_wake(bool user_interactive)
     {
         bool should_reconnect = false;
         {
             std::lock_guard<std::recursive_mutex> lock(_mutex);
             _screen_sleep_start_ms = 0;
             if (_wifi_suspended) {
-                _wifi_suspended  = false;
-                should_reconnect = _wifi_enabled && !_badge_active;
+                const uint32_t now = millis();
+                // On passive lift-to-wake glances, avoid firing the Wi-Fi radio unless >30 min elapsed
+                // (for background NTP/weather refresh). Button/touch interaction reconnects immediately.
+                const bool periodic_sync_due =
+                    (_last_connected_ms == 0) || (now - _last_connected_ms >= 30U * 60U * 1000U);
+                if (user_interactive || periodic_sync_due) {
+                    _wifi_suspended  = false;
+                    should_reconnect = _wifi_enabled && !_badge_active;
+                }
             }
         }
         if (should_reconnect) {
-            mclog::tagInfo(_tag, "screen wake: resuming Wi-Fi connection");
+            mclog::tagInfo(_tag, "screen wake: resuming Wi-Fi connection (interactive={})", user_interactive);
             start_station_or_config_ap("Wake from sleep");
+        }
+    }
+
+    void suspend_for_standby()
+    {
+        bool should_stop = false;
+        {
+            std::lock_guard<std::recursive_mutex> lock(_mutex);
+            if (_wifi_enabled && !_wifi_suspended && !_badge_active && _status.mode != Hal::WifiMode::ConfigAp &&
+                !GetHAL().isOtaRunning()) {
+                _wifi_suspended        = true;
+                _screen_sleep_start_ms = 0;
+                should_stop            = true;
+            }
+        }
+        if (should_stop) {
+            mclog::tagInfo(_tag, "screen asleep: suspending Wi-Fi immediately for light-sleep standby");
+            stop_wifi_owner();
+            set_off_status("Standby power save");
         }
     }
 
@@ -402,6 +430,7 @@ private:
             if (_wifi_enabled) {
                 auto& wifi              = WifiManager::GetInstance();
                 _station_deadline_ms    = 0;
+                _last_connected_ms      = millis();
                 _status.mode            = Hal::WifiMode::Connected;
                 _status.connected       = true;
                 _status.configMode      = false;
@@ -458,6 +487,7 @@ private:
     bool _wifi_suspended             = false;
     uint32_t _screen_sleep_start_ms  = 0;
     uint32_t _station_deadline_ms    = 0;
+    uint32_t _last_connected_ms      = 0;
     Hal::WifiStatus _status;
 
     friend NetworkController& get_network_controller();
@@ -510,9 +540,14 @@ void Hal::wifi_exit_badge_ap()
     get_network_controller().exit_badge_ap();
 }
 
-void Hal::wifi_on_screen_wake()
+void Hal::wifi_on_screen_wake(bool userInteractive)
 {
-    get_network_controller().on_screen_wake();
+    get_network_controller().on_screen_wake(userInteractive);
+}
+
+void Hal::wifi_suspend_for_standby()
+{
+    get_network_controller().suspend_for_standby();
 }
 
 void Hal::wifi_stop_for_deep_sleep()
