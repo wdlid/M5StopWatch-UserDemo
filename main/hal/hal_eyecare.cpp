@@ -21,7 +21,7 @@ void Hal::setEyeCareReminder(bool enabled, bool saveToSettings)
     _eye_care_enabled = enabled;
     if (enabled) {
         auto time = getTimeHms();
-        _last_eye_reminder_minute = (time.minute % 10 == 0) ? time.minute : -1;
+        _last_eye_reminder_minute = (time.isValid() && time.minute % 10 == 0) ? time.minute : -1;
     } else {
         _last_eye_reminder_minute = -1;
     }
@@ -40,7 +40,7 @@ bool Hal::getEyeCareReminder(bool loadFromSettings)
         _eye_care_enabled = settings.GetBool("eye_care", false);
         if (_eye_care_enabled) {
             auto time = getTimeHms();
-            _last_eye_reminder_minute = (time.minute % 10 == 0) ? time.minute : -1;
+            _last_eye_reminder_minute = (time.isValid() && time.minute % 10 == 0) ? time.minute : -1;
         } else {
             _last_eye_reminder_minute = -1;
         }
@@ -54,7 +54,12 @@ void Hal::allowNextEyeCareReminder()
     _last_eye_reminder_minute = -1;
 }
 
-uint32_t Hal::secondsUntilNextEyeCareWakeup()
+void Hal::markEyeCareReminderTriggered(uint8_t minute)
+{
+    _last_eye_reminder_minute = minute;
+}
+
+uint32_t Hal::secondsUntilNextEyeCareWakeup(bool earlyWakeForDeepSleep)
 {
     if (!_eye_care_enabled) {
         return 0;
@@ -68,18 +73,19 @@ uint32_t Hal::secondsUntilNextEyeCareWakeup()
     // Reminders fire at minute 0/10/20/30/40/50.
     int minutes_until = 10 - static_cast<int>(time.minute % 10);
     if (minutes_until == 10) {
-        // Already on a boundary minute: :00 is "due now"; otherwise next decade.
-        minutes_until = (time.second == 0) ? 0 : 10;
-    }
-
-    if (minutes_until == 0) {
-        // Due right now — return a short deadline so deep sleep is deferred to soft-standby.
-        return 1;
+        // Already on a boundary minute: if this minute hasn't dinged yet, wake right away;
+        // otherwise wait until the next 10-minute boundary.
+        if (_last_eye_reminder_minute != time.minute) {
+            return 1;
+        }
+        minutes_until = 10;
     }
 
     int wake_sec = minutes_until * 60 - static_cast<int>(time.second);
-    // Wake a few seconds early so boot finishes before the ding minute.
-    wake_sec -= 5;
+    if (earlyWakeForDeepSleep) {
+        // Wake a few seconds early so cold boot finishes before the ding minute.
+        wake_sec -= 5;
+    }
     if (wake_sec < 1) {
         return 1;
     }
@@ -92,13 +98,17 @@ void Hal::eye_care_tick()
         return;
     }
 
-    const uint32_t now = millis();
-    if (now - _last_eye_check_ms < 1000) {
+    const uint32_t now               = millis();
+    const uint32_t check_interval_ms = isScreenSleeping() ? 200U : 1000U;
+    if (now - _last_eye_check_ms < check_interval_ms) {
         return;
     }
     _last_eye_check_ms = now;
 
     auto time = getTimeHms();
+    if (!time.isValid()) {
+        return;
+    }
     if (time.minute % 10 == 0) {
         if (_last_eye_reminder_minute != time.minute) {
             _last_eye_reminder_minute = time.minute;

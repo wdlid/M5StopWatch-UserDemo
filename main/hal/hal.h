@@ -435,8 +435,9 @@ private:
     void enterLightSleepSlice();
     void enterDeepSleepStandby();
     uint32_t secondsUntilNextAlarmWakeup();
-    uint32_t secondsUntilNextEyeCareWakeup();
+    uint32_t secondsUntilNextEyeCareWakeup(bool earlyWakeForDeepSleep = false);
     void allowNextEyeCareReminder();
+    void markEyeCareReminderTriggered(uint8_t minute);
     void logDeepSleepWakeDiagnostics();
     bool trySilentEyeCareWake() const;
     void runSilentEyeCareWake();

@@ -75,7 +75,7 @@ public:
 
         _gpio_if = audio_codec_new_gpio();
 
-        es8311_codec_cfg_t es8311_cfg = {
+        _es8311_cfg = {
             .ctrl_if     = _ctrl_if,
             .gpio_if     = _gpio_if,
             .codec_mode  = ESP_CODEC_DEV_WORK_MODE_BOTH,
@@ -83,7 +83,7 @@ public:
             .pa_reverted = false,
             .use_mclk    = true,
         };
-        _codec_if = es8311_codec_new(&es8311_cfg);
+        _codec_if = es8311_codec_new(&_es8311_cfg);
 
         esp_codec_dev_cfg_t dev_cfg = {
             .dev_type = ESP_CODEC_DEV_TYPE_IN_OUT,
@@ -237,14 +237,31 @@ public:
         if (did_resume && reinitCodecRegisters && _codec_dev != NULL) {
             std::lock_guard<std::mutex> ctrl_lock(_ctrl_mutex);
             esp_codec_dev_close(_codec_dev);
+            // Soft-standby cuts AU_EN power to ES8311, wiping registers written only in open().
+            // Re-run codec close/open so analog bias, DAC output enable, and reference regs are restored.
+            if (_codec_if != NULL) {
+                if (_codec_if->close) {
+                    _codec_if->close(_codec_if);
+                }
+                if (_codec_if->open) {
+                    _codec_if->open(_codec_if, &_es8311_cfg, sizeof(_es8311_cfg));
+                }
+            }
             esp_codec_dev_sample_info_t fs = {
                 .bits_per_sample = 16,
                 .channel         = 1,
                 .sample_rate     = sample_rate,
             };
             esp_codec_dev_open(_codec_dev, &fs);
+            esp_codec_dev_set_out_mute(_codec_dev, false);
             _out_muted.store(false);
         }
+    }
+
+    bool isSuspended()
+    {
+        std::lock_guard<std::mutex> ctrl_lock(_ctrl_mutex);
+        return _i2s_suspended;
     }
 
     bool isPlaying()
@@ -1042,6 +1059,7 @@ private:
     const audio_codec_ctrl_if_t* _ctrl_if = NULL;
     const audio_codec_gpio_if_t* _gpio_if = NULL;
     const audio_codec_if_t* _codec_if     = NULL;
+    es8311_codec_cfg_t _es8311_cfg        = {};
 
     TaskHandle_t _task_handle;
     std::mutex _play_mutex;
@@ -1135,6 +1153,9 @@ void Hal::audioRecord(std::vector<int16_t>& data, uint16_t durationMs, float gai
 
 void Hal::audioPlay(std::vector<int16_t>& data, bool async)
 {
+    if (!data.empty() && _audio_codec.isSuspended()) {
+        setSpeakerEnable(true);
+    }
     _audio_codec.play(data, async);
 }
 
@@ -1163,7 +1184,7 @@ void Hal::setSpeakerEnable(bool enable)
     if (enable) {
         // Soft-standby cuts AU_EN and stops I2S clocks; restore rail, clocks and ES8311 before PA.
         ioe_audio_rail_enable(true);
-        vTaskDelay(pdMS_TO_TICKS(10));
+        vTaskDelay(pdMS_TO_TICKS(15));
         _audio_codec.resumeBusClocks(true);
         ioe_speaker_enable(true);
     } else {
@@ -1184,7 +1205,7 @@ void Hal::audio_exit_standby()
 {
     mclog::tagInfo(_tag, "exit standby");
     ioe_audio_rail_enable(true);
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(15));
     _audio_codec.resumeBusClocks(true);
     ioe_speaker_enable(true);
     _audio_codec.setOutputMute(false);

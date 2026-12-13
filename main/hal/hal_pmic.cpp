@@ -295,7 +295,7 @@ void Hal::enterLightSleepSlice()
     // Compute sleep slice duration: wake early for alarms / eye-care, capped at 10s for periodic housekeeping
     uint32_t sleep_ms             = 10000;
     const uint32_t alarm_wake_sec = secondsUntilNextAlarmWakeup();
-    const uint32_t eye_wake_sec   = secondsUntilNextEyeCareWakeup();
+    const uint32_t eye_wake_sec   = secondsUntilNextEyeCareWakeup(false);
     if (alarm_wake_sec != 0) {
         sleep_ms = std::min<uint32_t>(sleep_ms, alarm_wake_sec * 1000U);
     }
@@ -523,7 +523,7 @@ void Hal::runSilentEyeCareWake()
     // We schedule a few seconds early; wait for the :X0 minute without lighting the panel.
     const uint32_t wait_start = millis();
     while (getTimeHms().minute % 10 != 0) {
-        if (millis() - wait_start > 20000) {
+        if (millis() - wait_start > 35000) {
             break;
         }
         delay(100);
@@ -532,6 +532,9 @@ void Hal::runSilentEyeCareWake()
     const auto time = getTimeHms();
     mclog::tagInfo(_tag, "eye care ding at {:02d}:{:02d} (screen off)", time.hour, time.minute);
     playEyeCareDing();
+    if (time.isValid() && (time.minute % 10 == 0)) {
+        markEyeCareReminderTriggered(time.minute);
+    }
 
     const uint32_t audio_start = millis();
     while (isAudioPlaying()) {
@@ -553,7 +556,7 @@ void Hal::enterDeepSleepStandby()
 
     const uint32_t alarm_wake_sec = secondsUntilNextAlarmWakeup();
     // Returns 0 when eye care is disabled — no timer wake scheduled for it.
-    const uint32_t eye_wake_sec = secondsUntilNextEyeCareWakeup();
+    const uint32_t eye_wake_sec = secondsUntilNextEyeCareWakeup(true);
 
     uint32_t timer_wake_sec = 0;
     if (alarm_wake_sec != 0 && eye_wake_sec != 0) {

@@ -15,6 +15,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <driver/gpio.h>
+#include <driver/i2c_master.h>
 #include <esp_err.h>
 #include <esp_http_server.h>
 #include <esp_log.h>
@@ -23,6 +24,7 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include <esp_vfs_fat.h>
 #include <esp_wifi.h>
 #include <nvs_flash.h>
@@ -46,6 +48,7 @@ static constexpr gpio_num_t cfg_pin_io1  = GPIO_NUM_42;
 static constexpr gpio_num_t cfg_pin_io2  = GPIO_NUM_46;
 static constexpr gpio_num_t cfg_pin_io3  = GPIO_NUM_45;
 static constexpr gpio_num_t cfg_pin_cs   = GPIO_NUM_39;
+static constexpr gpio_num_t cfg_pin_te   = GPIO_NUM_38;
 static constexpr gpio_num_t cfg_pin_rst  = GPIO_NUM_NC;
 
 class Panel_CO5300 : public lgfx::Panel_AMOLED {
@@ -60,12 +63,19 @@ public:
 
     const uint8_t* getInitCommands(uint8_t listno) const override
     {
+        // Keep brightness at 0 through Display ON so stale GRAM from the
+        // previous firmware is never illuminated before the first cleared frame.
         static constexpr uint8_t list0[] = {
             0x11, 0 + CMD_INIT_DELAY, 150,
-            0xC4, 1, 0x80, 0x35, 1, 0x80,
+            0xC4, 1, 0x80,
+            0x35, 1, 0x80,
             0x44, 2, 0x01, 0xD2,
-            0x53, 1, 0x20, 0x20, 0, 0x36, 1, 0,
-            0x51, 1, 0xA0, 0x29, 0, 0xff, 0xff
+            0x53, 1, 0x20,
+            0x20, 0,
+            0x36, 1, 0,
+            0x51, 1, 0x00,
+            0x29, 0,
+            0xff, 0xff
         };
         return (listno == 0) ? list0 : nullptr;
     }
@@ -76,7 +86,11 @@ class M5StopWatchDisplay : public M5GFX {
     Panel_CO5300 _panel_instance;
 
 public:
-    M5StopWatchDisplay()
+    M5StopWatchDisplay() = default;
+
+    // Override init_impl so M5GFX::autodetect() never runs and wipes _panel_instance
+    // (M5PM1 at 0x6E on GPIO 47/48 would otherwise misidentify as M5StickS3 or Panel_NULL).
+    bool init_impl(bool use_reset, bool use_clear) override
     {
         {
             auto cfg        = _bus_instance.config();
@@ -106,6 +120,37 @@ public:
             _panel_instance.config(cfg);
         }
         setPanel(&_panel_instance);
+
+        lgfx::pinMode(cfg_pin_te, lgfx::pin_mode_t::input_pullup);
+        _brightness = 0;
+
+        if (!LGFX_Device::init_impl(use_reset, use_clear)) {
+            return false;
+        }
+
+        enableFrameBuffer(false);
+        clear();
+        _panel_instance.setBrightness(0);
+        return true;
+    }
+
+    bool enableFrameBuffer(bool auto_display = false)
+    {
+        if (_panel_instance.initPanelFb()) {
+            auto fbPanel = _panel_instance.getPanelFb();
+            if (fbPanel) {
+                fbPanel->setBus(&_bus_instance);
+                fbPanel->setAutoDisplay(auto_display);
+                setPanel(fbPanel);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void setBrightness(uint8_t brightness)
+    {
+        _panel_instance.setBrightness(brightness);
     }
 };
 
@@ -113,6 +158,33 @@ static M5StopWatchDisplay s_display;
 static std::unique_ptr<M5PM1> s_pmic;
 static std::unique_ptr<M5IOE1> s_ioe;
 static wl_handle_t s_wl_handle = WL_INVALID_HANDLE;
+static bool s_display_lit      = false;
+
+static void wait_for_te()
+{
+    static int timeout_count = 0;
+    if (timeout_count > 5) {
+        return;
+    }
+    int64_t start = esp_timer_get_time();
+    while (gpio_get_level(cfg_pin_te) == 0) {
+        if ((esp_timer_get_time() - start) > 12000) {
+            timeout_count++;
+            return;
+        }
+    }
+    timeout_count = 0;
+}
+
+static void present_display()
+{
+    wait_for_te();
+    s_display.display();
+    if (!s_display_lit) {
+        s_display.setBrightness(180);
+        s_display_lit = true;
+    }
+}
 
 void draw_ui_progress(const char* title, int progress, const char* detail = nullptr)
 {
@@ -143,6 +215,8 @@ void draw_ui_progress(const char* title, int progress, const char* detail = null
         s_display.setTextColor(0x9CD3, TFT_BLACK);
         s_display.drawString(detail, 233, 310);
     }
+
+    present_display();
 }
 
 void draw_ui_ap_info(const char* ssid, const char* url)
@@ -169,6 +243,8 @@ void draw_ui_ap_info(const char* ssid, const char* url)
     s_display.setTextColor(TFT_WHITE, TFT_BLACK);
     s_display.setTextSize(2);
     s_display.drawString(url, 233, 310);
+
+    present_display();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -178,9 +254,28 @@ bool init_hardware()
 {
     ESP_LOGI(TAG, "Initializing hardware...");
 
+    i2c_master_bus_handle_t i2c_bus = nullptr;
+    i2c_master_bus_config_t bus_cfg = {
+        .i2c_port          = I2C_NUM_0,
+        .sda_io_num        = GPIO_NUM_47,
+        .scl_io_num        = GPIO_NUM_48,
+        .clk_source        = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .intr_priority     = 0,
+        .trans_queue_depth = 0,
+        .flags =
+            {
+                .enable_internal_pullup = true,
+                .allow_pd               = false,
+            },
+    };
+    if (i2c_new_master_bus(&bus_cfg, &i2c_bus) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to initialize I2C_NUM_0");
+    }
+
     // Initialize PMIC
     s_pmic = std::make_unique<M5PM1>();
-    if (s_pmic->begin(I2C_NUM_0, M5PM1_DEFAULT_ADDR, 47, 48, M5PM1_I2C_FREQ_400K) == M5PM1_OK) {
+    if (i2c_bus && s_pmic->begin(i2c_bus, M5PM1_DEFAULT_ADDR, M5PM1_I2C_FREQ_400K) == M5PM1_OK) {
         ESP_LOGI(TAG, "PMIC initialized");
         s_pmic->setI2cSleepTime(0);
         s_pmic->ldoSetPowerHold(true);
@@ -191,10 +286,12 @@ bool init_hardware()
 
     // Initialize IO Expander (to power up OLED reset pin and L3B_EN)
     s_ioe = std::make_unique<M5IOE1>();
-    if (s_ioe->begin(I2C_NUM_0, 0x4F, 47, 48, M5IOE1_I2C_FREQ_400K) != M5IOE1_OK) {
-        s_ioe->begin(I2C_NUM_0, 0x6F, 47, 48, M5IOE1_I2C_FREQ_400K);
+    bool ioe_ok = false;
+    if (i2c_bus) {
+        ioe_ok = (s_ioe->begin(i2c_bus, 0x4F, M5IOE1_I2C_FREQ_400K) == M5IOE1_OK) ||
+                 (s_ioe->begin(i2c_bus, 0x6F, M5IOE1_I2C_FREQ_400K) == M5IOE1_OK);
     }
-    if (s_ioe) {
+    if (ioe_ok) {
         s_ioe->setI2cSleepTime(0);
         // OUTPUT = 0x03 in M5IOE1
         s_ioe->pinMode(M5IOE1_PIN_5, 0x03);  // OLED RESET
@@ -202,14 +299,18 @@ bool init_hardware()
 
         s_ioe->pinMode(M5IOE1_PIN_8, 0x03);  // L3B_EN
         s_ioe->digitalWrite(M5IOE1_PIN_8, 1);
+    } else {
+        ESP_LOGW(TAG, "IOE init failed");
     }
 
     vTaskDelay(pdMS_TO_TICKS(50));
 
     // Initialize AMOLED Display
-    s_display.init();
-    s_display.setBrightness(180);
+    if (!s_display.init()) {
+        ESP_LOGE(TAG, "Display init failed");
+    }
     s_display.fillScreen(TFT_BLACK);
+    present_display();
 
     return true;
 }
@@ -412,6 +513,7 @@ esp_err_t upload_handler(httpd_req_t* req)
     std::vector<char> buffer(4096);
     int remaining         = req->content_len;
     size_t received_total = 0;
+    int last_pct          = -1;
 
     while (remaining > 0) {
         int to_read = std::min(static_cast<int>(buffer.size()), remaining);
@@ -432,7 +534,10 @@ esp_err_t upload_handler(httpd_req_t* req)
         received_total += r;
         remaining -= r;
         int pct = static_cast<int>(received_total * 100 / req->content_len);
-        draw_ui_progress("Web Flashing...", pct, "Flashing via browser...");
+        if (pct != last_pct) {
+            last_pct = pct;
+            draw_ui_progress("Web Flashing...", pct, "Flashing via browser...");
+        }
     }
 
     err = esp_ota_end(ota_handle);
