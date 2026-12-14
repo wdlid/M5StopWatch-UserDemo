@@ -250,6 +250,7 @@ public:
     void audio_exit_standby();
     bool audioRecordStream16k(std::vector<int16_t>& out16k, uint16_t durationMs = 60, float gain = 32.0f);
     void audioPushStreamPcm(const int16_t* samples, std::size_t count, int srcSampleRate = 24000);
+    void audioEndStreamTurn();
     void audioClearStream();
     std::size_t audioGetStreamQueuedMs();
     float audioGetCurrentRms();

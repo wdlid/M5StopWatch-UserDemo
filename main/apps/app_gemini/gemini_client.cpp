@@ -131,8 +131,8 @@ void GeminiLiveClient::start(const GeminiConfig& config)
 
     esp_wifi_set_ps(WIFI_PS_NONE);
 
-    xTaskCreate([](void* arg) { static_cast<GeminiLiveClient*>(arg)->taskLoop(); }, "gemini_live", 16 * 1024, this, 5,
-                &_task_handle);
+    xTaskCreatePinnedToCore([](void* arg) { static_cast<GeminiLiveClient*>(arg)->taskLoop(); }, "gemini_live",
+                            16 * 1024, this, 6, &_task_handle, 0);
 }
 
 void GeminiLiveClient::stop()
@@ -612,6 +612,7 @@ void GeminiLiveClient::handleServerJson(const std::string& jsonText)
                         _ws.sendText(R"({"clientContent":{"turnComplete":true}})");
                     } else {
                         _ignore_current_turn_audio = false;
+                        GetHAL().audioEndStreamTurn();
                         if (_state.load() == SessionState::Thinking && !_ptt_active.load()) {
                             _state = SessionState::Ready;
                             setStatusText("");
@@ -743,7 +744,7 @@ void GeminiLiveClient::taskLoop()
         }
 
         // Drain incoming frames: use initial timeout, then 0ms to flush any queued WebSocket frames
-        for (int frame_idx = 0; frame_idx < 16 && _ws.isConnected(); ++frame_idx) {
+        for (int frame_idx = 0; frame_idx < 32 && _ws.isConnected(); ++frame_idx) {
             bool got_frame = false;
             int wait_ms    = (frame_idx == 0) ? (_ptt_active.load() ? 2 : 10) : 0;
             bool ok        = _ws.poll(

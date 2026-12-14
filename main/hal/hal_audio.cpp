@@ -82,6 +82,10 @@ public:
             .pa_pin      = GPIO_NUM_NC,
             .pa_reverted = false,
             .use_mclk    = true,
+            // Explicitly set equal DAC/PA reference voltage so esp_codec_dev computes hw_gain = 0 dB.
+            // Leaving hw_gain zero-initialized defaults to 3.3V/5.0V = -3.61 dB, which shifts DAC_REG32
+            // UP by +3.6 dB (0xC0..0xC6 = +0.5..+3.5 dB digital boost inside ES8311), clipping loud speech peaks.
+            .hw_gain     = {.pa_voltage = 3.3f, .codec_dac_voltage = 3.3f, .pa_gain = 0.0f},
         };
         _codec_if = es8311_codec_new(&_es8311_cfg);
 
@@ -102,15 +106,14 @@ public:
         };
         esp_codec_dev_open(_codec_dev, &fs);
 
-        // Calibrated psychoacoustic volume curve:
-        // Default linear mapping (-50dB to 0dB) sets default vol 80 to -10dB (too quiet).
-        // Mapping: 0 -> -50dB, 40 -> -16dB, 60 -> -9dB, 80 -> -3dB, 100 -> 0dB (clean 100% full scale DAC output).
+        // Calibrated psychoacoustic volume curve (with hw_gain = 0 dB so 0 dB maps to ES8311 0xBF = true 0 dB):
+        // Guarantees ES8311 DAC_REG32 never applies positive digital boost (>0 dB) that clips high-pitched peaks.
         static esp_codec_dev_vol_map_t vol_map[] = {
             {.vol = 0,   .db_value = -50.0f},
-            {.vol = 20,  .db_value = -28.0f},
-            {.vol = 40,  .db_value = -16.0f},
-            {.vol = 60,  .db_value = -9.0f},
-            {.vol = 80,  .db_value = -3.0f},
+            {.vol = 20,  .db_value = -26.0f},
+            {.vol = 40,  .db_value = -15.0f},
+            {.vol = 60,  .db_value = -8.0f},
+            {.vol = 80,  .db_value = -2.5f},
             {.vol = 100, .db_value = 0.0f},
         };
         esp_codec_dev_vol_curve_t vol_curve = {
@@ -304,6 +307,14 @@ public:
         }
     }
 
+    // Prebuffer & jitter thresholds for streaming voice playback:
+    // Start playback once ~420ms of audio is buffered (or after a generous 900ms fallback timeout, or immediately
+    // on short replies when endStreamTurn() is signaled). This absorbs Gemini's slower initial TTFB / bursty
+    // first few chunks so the opening words never stutter or rebuffer mid-syllable.
+    static constexpr std::size_t stream_prebuffer_samples = static_cast<std::size_t>(sample_rate * 0.42f);
+    static constexpr uint32_t stream_prebuffer_timeout_ms = 900;
+    static constexpr std::size_t stream_rebuffer_samples  = static_cast<std::size_t>(sample_rate * 0.24f);
+
     void pushStreamPcm(const int16_t* samples, std::size_t count, int srcRate)
     {
         if (samples == nullptr || count == 0 || _stream_ring == nullptr || _stream_capacity == 0) {
@@ -323,19 +334,28 @@ public:
         }
 
         // Resample from srcRate (e.g. 24000 Hz) to hardware sample_rate (44100 Hz) using stateful 4-point
-        // Catmull-Rom cubic interpolation + 2-pole Butterworth anti-imaging LPF (~10.2kHz) to eliminate
-        // linear-interpolation spectral foldback ("zizi" high-pitched sibilance) and chunk-boundary glitches.
+        // Catmull-Rom cubic interpolation + micro-speaker conditioning chain:
+        //   1) 160 Hz 2nd-order Butterworth HPF (removes sub-bass cone excursion & DC offset)
+        //   2) 3000 Hz -3.0 dB high-shelf (tames watch micro-speaker 3-6 kHz harshness/resonance)
+        //   3) 7500 Hz 2nd-order Butterworth LPF (anti-imaging + suppresses >8 kHz metallic sibilance)
+        //   4) Instant-attack, 65 ms smooth-release soft-knee peak limiter (prevents high-note clipping
+        //      without distorting normal speech levels or introducing hard-clip buzz)
         const float step = static_cast<float>(std::max(8000, srcRate)) / static_cast<float>(sample_rate);
 
         // Snapshot DSP state under brief lock, perform all FPU resampling into an internal-RAM staging buffer
         // WITHOUT holding _play_mutex so audio_task is never blocked from feeding I2S DMA.
-        uint32_t gen_snapshot           = 0;
-        float pos                       = 0.0f;
-        std::array<float, 4> hist       = {};
-        uint8_t hist_filled             = 0;
-        float z1                        = 0.0f;
-        float z2                        = 0.0f;
-        std::size_t fade_pos            = 0;
+        uint32_t gen_snapshot     = 0;
+        float pos                 = 0.0f;
+        std::array<float, 4> hist = {};
+        uint8_t hist_filled       = 0;
+        float hpf_z1              = 0.0f;
+        float hpf_z2              = 0.0f;
+        float hs_z1               = 0.0f;
+        float hs_z2               = 0.0f;
+        float lpf_z1              = 0.0f;
+        float lpf_z2              = 0.0f;
+        float lim_env             = 0.0f;
+        std::size_t fade_pos      = 0;
         {
             std::lock_guard<std::mutex> lock(_play_mutex);
             if (_stream_abort_req) {
@@ -347,30 +367,62 @@ public:
                 const float s0   = static_cast<float>(samples[0]);
                 _src_hist        = {s0, s0, s0, s0};
                 _src_hist_filled = 0;
+                _hpf_z1          = 0.0f;
+                _hpf_z2          = 0.0f;
+                _hs_z1           = 0.0f;
+                _hs_z2           = 0.0f;
                 _lpf_z1          = 0.0f;
                 _lpf_z2          = 0.0f;
+                _lim_env         = 0.0f;
                 _fade_in_pos     = 0;
+                _stream_turn_eos = false;
                 _stream_has_prev = true;
+            } else {
+                _stream_turn_eos = false;
             }
             gen_snapshot = _stream_gen;
             pos          = _resample_pos;
             hist         = _src_hist;
             hist_filled  = _src_hist_filled;
-            z1           = _lpf_z1;
-            z2           = _lpf_z2;
+            hpf_z1       = _hpf_z1;
+            hpf_z2       = _hpf_z2;
+            hs_z1        = _hs_z1;
+            hs_z2        = _hs_z2;
+            lpf_z1       = _lpf_z1;
+            lpf_z2       = _lpf_z2;
+            lim_env      = _lim_env;
             fade_pos     = _fade_in_pos;
         }
 
         std::vector<int16_t> stage_buf;
         stage_buf.reserve(static_cast<std::size_t>(static_cast<float>(count + 2) / step) + 8);
 
-        // 2nd-order Butterworth LPF at fc = 10200 Hz, fs = 44100 Hz:
-        // Suppresses residual >12kHz upsampling images while keeping voice crisp and natural.
-        constexpr float b0 = 0.25866558f;
-        constexpr float b1 = 0.51733116f;
-        constexpr float b2 = 0.25866558f;
-        constexpr float a1 = -0.14534039f;
-        constexpr float a2 = 0.18000271f;
+        // 2nd-order Butterworth HPF at fc = 160 Hz, fs = 44100 Hz
+        constexpr float hpf_b0 = 0.98400991f;
+        constexpr float hpf_b1 = -1.96801982f;
+        constexpr float hpf_b2 = 0.98400991f;
+        constexpr float hpf_a1 = -1.96776412f;
+        constexpr float hpf_a2 = 0.96827552f;
+
+        // High-shelf EQ at fc = 3000 Hz, gain = -3.0 dB, Q = 0.7071, fs = 44100 Hz
+        constexpr float hs_b0 = 0.74514390f;
+        constexpr float hs_b1 = -1.01170595f;
+        constexpr float hs_b2 = 0.38654919f;
+        constexpr float hs_a1 = -1.45382224f;
+        constexpr float hs_a2 = 0.57380938f;
+
+        // 2nd-order Butterworth LPF at fc = 7500 Hz, fs = 44100 Hz
+        constexpr float lpf_b0 = 0.16008914f;
+        constexpr float lpf_b1 = 0.32017829f;
+        constexpr float lpf_b2 = 0.16008914f;
+        constexpr float lpf_a1 = -0.59437295f;
+        constexpr float lpf_a2 = 0.23472953f;
+
+        // Soft-knee envelope peak limiter: leaves normal speech (<15500) 1:1 untouched,
+        // smoothly compresses loud high-pitched vowel peaks toward a ~21000 (-3.9 dBFS) ceiling.
+        constexpr float lim_knee    = 15500.0f;
+        constexpr float lim_span    = 5500.0f;
+        constexpr float lim_release = 0.00034880f;  // 1 - exp(-1 / (0.065 * 44100))
 
         float sum_sq            = 0.0f;
         std::size_t out_samples = 0;
@@ -402,11 +454,21 @@ public:
                 const float t = pos;
                 float val     = ((c3 * t + c2) * t + c1) * t + c0;
 
-                // Direct-Form II Transposed biquad anti-imaging filter
-                const float filtered = b0 * val + z1;
-                z1                   = b1 * val - a1 * filtered + z2;
-                z2                   = b2 * val - a2 * filtered;
-                val                  = filtered;
+                // Stage 1: 160 Hz Butterworth HPF (DF2T)
+                const float y_hpf = hpf_b0 * val + hpf_z1;
+                hpf_z1            = hpf_b1 * val - hpf_a1 * y_hpf + hpf_z2;
+                hpf_z2            = hpf_b2 * val - hpf_a2 * y_hpf;
+
+                // Stage 2: 3 kHz -3 dB high-shelf de-harsh filter (DF2T)
+                const float y_hs = hs_b0 * y_hpf + hs_z1;
+                hs_z1            = hs_b1 * y_hpf - hs_a1 * y_hs + hs_z2;
+                hs_z2            = hs_b2 * y_hpf - hs_a2 * y_hs;
+
+                // Stage 3: 7.5 kHz Butterworth anti-imaging & sibilance LPF (DF2T)
+                const float y_lpf = lpf_b0 * y_hs + lpf_z1;
+                lpf_z1            = lpf_b1 * y_hs - lpf_a1 * y_lpf + lpf_z2;
+                lpf_z2            = lpf_b2 * y_hs - lpf_a2 * y_lpf;
+                val               = y_lpf;
 
                 // Apply 128-sample (~2.9ms) cosine fade-in at the very beginning of a new stream burst
                 if (fade_pos < 128) {
@@ -416,13 +478,17 @@ public:
                     fade_pos++;
                 }
 
-                // Gentle soft-clipper headroom guard near full-scale so cubic/filter overshoot never hard-clips
-                if (val > 30000.0f) {
-                    const float ex = (val - 30000.0f) / 2767.0f;
-                    val            = 30000.0f + 2767.0f * (ex / (1.0f + ex));
-                } else if (val < -30000.0f) {
-                    const float ex = (-val - 30000.0f) / 2768.0f;
-                    val            = -30000.0f - 2768.0f * (ex / (1.0f + ex));
+                // Stage 4: Soft-knee peak-tracking limiter (instant peak capture, 65 ms smooth release)
+                const float abs_val = std::fabs(val);
+                if (abs_val > lim_env) {
+                    lim_env = abs_val;
+                } else {
+                    lim_env += (abs_val - lim_env) * lim_release;
+                }
+                if (lim_env > lim_knee) {
+                    const float ex      = (lim_env - lim_knee) / lim_span;
+                    const float out_env = lim_knee + lim_span * (ex / (1.0f + ex));
+                    val *= (out_env / lim_env);
                 }
 
                 const int16_t sample_val = static_cast<int16_t>(std::clamp(val, -32768.0f, 32767.0f));
@@ -445,8 +511,13 @@ public:
             _resample_pos    = pos;
             _src_hist        = hist;
             _src_hist_filled = hist_filled;
-            _lpf_z1          = z1;
-            _lpf_z2          = z2;
+            _hpf_z1          = hpf_z1;
+            _hpf_z2          = hpf_z2;
+            _hs_z1           = hs_z1;
+            _hs_z2           = hs_z2;
+            _lpf_z1          = lpf_z1;
+            _lpf_z2          = lpf_z2;
+            _lim_env         = lim_env;
             _fade_in_pos     = fade_pos;
             _stream_has_prev = true;
 
@@ -479,16 +550,18 @@ public:
                 stage_idx += to_write;
             }
 
-            // Pre-buffering jitter filter: accumulate ~240ms before starting playback to absorb Wi-Fi/TLS bursts
-            constexpr std::size_t PREBUFFER_SAMPLES = static_cast<std::size_t>(sample_rate * 0.24f);
             if (!_stream_active) {
                 if (!_stream_prebuffering) {
                     _stream_prebuffering    = true;
                     _stream_prebuffer_start = xTaskGetTickCount();
+                    // Wake audio_task immediately so it pre-feeds clean silence into I2S DMA while
+                    // waiting for the prebuffer target, and so the timeout fires even if chunks stall.
+                    trigger_task = true;
                 }
                 const uint32_t elapsed_ms =
                     (xTaskGetTickCount() - _stream_prebuffer_start) * portTICK_PERIOD_MS;
-                if (_stream_count >= PREBUFFER_SAMPLES || elapsed_ms >= 320) {
+                if (_stream_count >= stream_prebuffer_samples || _stream_turn_eos ||
+                    elapsed_ms >= stream_prebuffer_timeout_ms) {
                     _stream_prebuffering = false;
                     _stream_active       = true;
                     _is_playing          = true;
@@ -510,6 +583,24 @@ public:
         }
     }
 
+    void endStreamTurn()
+    {
+        bool trigger_task = false;
+        {
+            std::lock_guard<std::mutex> lock(_play_mutex);
+            _stream_turn_eos = true;
+            if (_stream_prebuffering && _stream_count > 0) {
+                _stream_prebuffering = false;
+                _stream_active       = true;
+                _is_playing          = true;
+                trigger_task         = true;
+            }
+        }
+        if (trigger_task) {
+            xTaskNotifyGive(_task_handle);
+        }
+    }
+
     void clearStream()
     {
         {
@@ -520,11 +611,17 @@ public:
             _stream_prebuffering = false;
             _stream_active       = false;
             _stream_has_prev     = false;
+            _stream_turn_eos     = false;
             _resample_pos        = 0.0f;
             _src_hist            = {};
             _src_hist_filled     = 0;
+            _hpf_z1              = 0.0f;
+            _hpf_z2              = 0.0f;
+            _hs_z1               = 0.0f;
+            _hs_z2               = 0.0f;
             _lpf_z1              = 0.0f;
             _lpf_z2              = 0.0f;
+            _lim_env             = 0.0f;
             _fade_in_pos         = 0;
             _stream_gen++;
             _stream_abort_req    = true;
@@ -631,16 +728,15 @@ private:
         std::size_t resume_fade_left = 0;
         // Keep I2S DMA continuously fed during network gaps. Empty vTaskDelay waits previously
         // starved the DMA and produced rapid "machine-gun" underrun clicks.
-        constexpr std::size_t SILENCE_CHUNK    = 512;
-        constexpr std::size_t REBUFFER_SAMPLES = static_cast<std::size_t>(sample_rate * 0.14f);  // 140ms
+        constexpr std::size_t SILENCE_CHUNK = 512;
 
         while (1) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
             while (true) {
-                bool has_oneshot      = false;
-                std::size_t popped    = 0;
-                bool abort_requested  = false;
+                bool has_oneshot     = false;
+                std::size_t popped   = 0;
+                bool abort_requested = false;
 
                 bool need_prebuffer_wait = false;
                 {
@@ -657,10 +753,10 @@ private:
                         _is_playing = true;
                     } else if (_stream_count > 0 && _stream_ring != nullptr) {
                         if (_stream_prebuffering) {
-                            constexpr std::size_t PREBUFFER_SAMPLES = static_cast<std::size_t>(sample_rate * 0.24f);
                             const uint32_t elapsed_ms =
                                 (xTaskGetTickCount() - _stream_prebuffer_start) * portTICK_PERIOD_MS;
-                            if (_stream_count < PREBUFFER_SAMPLES && elapsed_ms < 320) {
+                            if (_stream_count < stream_prebuffer_samples && !_stream_turn_eos &&
+                                elapsed_ms < stream_prebuffer_timeout_ms) {
                                 need_prebuffer_wait = true;
                             } else {
                                 _stream_prebuffering = false;
@@ -776,15 +872,27 @@ private:
                     // so the I2S DMA never underruns (empty delays caused machine-gun clicks).
                     bool received_more = false;
                     bool first_gap     = true;
-                    for (int wait_idx = 0; wait_idx < 45; ++wait_idx) {
+                    for (int wait_idx = 0; wait_idx < 65; ++wait_idx) {
                         {
                             std::lock_guard<std::mutex> lock(_play_mutex);
                             if (_stream_abort_req) {
                                 break;
                             }
-                            // Always require a real rebuffer — never resume on a handful of samples
-                            // (old wait_idx>10 escape hatch drip-fed scraps and retriggered underruns).
-                            if (_stream_count >= REBUFFER_SAMPLES || !_audio_data.empty()) {
+                            if (!_audio_data.empty()) {
+                                received_more = true;
+                                break;
+                            }
+                            // If server already signaled turn completion, flush any remaining tail immediately
+                            // or exit the hold loop once completely drained.
+                            if (_stream_turn_eos) {
+                                if (_stream_count > 0) {
+                                    received_more = true;
+                                }
+                                break;
+                            }
+                            // Always require a real rebuffer (240ms) during active streaming so brief
+                            // network stalls recover with enough cushion instead of stuttering again.
+                            if (_stream_count >= stream_rebuffer_samples) {
                                 received_more = true;
                                 break;
                             }
@@ -811,6 +919,15 @@ private:
                         _current_rms.store(0.0f, std::memory_order_relaxed);
                     }
 
+                    // Final tail check: if the stream stalled with a small final chunk (< rebuffer threshold)
+                    // and no more arrived within the wait window, play out that last syllable instead of dropping it.
+                    if (!received_more) {
+                        std::lock_guard<std::mutex> lock(_play_mutex);
+                        if (!_stream_abort_req && _stream_count > 0) {
+                            received_more = true;
+                        }
+                    }
+
                     if (received_more) {
                         resume_fade_left = 128;
                         continue;
@@ -831,11 +948,17 @@ private:
                         _stream_active       = false;
                         _stream_prebuffering = false;
                         _stream_has_prev     = false;
+                        _stream_turn_eos     = false;
                         _resample_pos        = 0.0f;
                         _src_hist            = {};
                         _src_hist_filled     = 0;
+                        _hpf_z1              = 0.0f;
+                        _hpf_z2              = 0.0f;
+                        _hs_z1               = 0.0f;
+                        _hs_z2               = 0.0f;
                         _lpf_z1              = 0.0f;
                         _lpf_z2              = 0.0f;
+                        _lim_env             = 0.0f;
                         _fade_in_pos         = 0;
                         _stream_gen++;
                         _is_playing          = false;
@@ -1077,11 +1200,17 @@ private:
     bool _stream_active                                                            = false;
     bool _stream_prebuffering                                                      = false;
     bool _stream_has_prev                                                          = false;
+    bool _stream_turn_eos                                                          = false;
     float _resample_pos                                                            = 0.0f;
     std::array<float, 4> _src_hist                                                 = {};
     uint8_t _src_hist_filled                                                       = 0;
+    float _hpf_z1                                                                  = 0.0f;
+    float _hpf_z2                                                                  = 0.0f;
+    float _hs_z1                                                                   = 0.0f;
+    float _hs_z2                                                                   = 0.0f;
     float _lpf_z1                                                                  = 0.0f;
     float _lpf_z2                                                                  = 0.0f;
+    float _lim_env                                                                 = 0.0f;
     std::size_t _fade_in_pos                                                       = 0;
     uint32_t _stream_gen                                                           = 0;
     TickType_t _stream_prebuffer_start                                             = 0;
@@ -1219,6 +1348,11 @@ bool Hal::audioRecordStream16k(std::vector<int16_t>& out16k, uint16_t durationMs
 void Hal::audioPushStreamPcm(const int16_t* samples, std::size_t count, int srcSampleRate)
 {
     _audio_codec.pushStreamPcm(samples, count, srcSampleRate);
+}
+
+void Hal::audioEndStreamTurn()
+{
+    _audio_codec.endStreamTurn();
 }
 
 void Hal::audioClearStream()

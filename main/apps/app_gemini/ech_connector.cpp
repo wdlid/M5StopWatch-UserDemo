@@ -600,6 +600,8 @@ bool EchWebSocketClient::openTcpSocket(const std::string& ip, uint16_t port, int
     fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
     int nodelay = 1;
     setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
+    int rcvbuf = 32768;
+    setsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
 
     struct timeval rw_tv = {.tv_sec = 4, .tv_usec = 0};
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &rw_tv, sizeof(rw_tv));
