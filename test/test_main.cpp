@@ -327,14 +327,14 @@ static void test_alarm_sanitize()
 
     // Count over capacity -> clamped
     src       = make_default_alarm_snapshot();
-    src.count = 17;
-    for (std::size_t i = 0; i < 17; ++i) {
+    src.count = AlarmStorageSnapshot::maxAlarmCount + 1;
+    for (std::size_t i = 0; i < AlarmStorageSnapshot::maxAlarmCount; ++i) {
         src.alarms[i] = {static_cast<uint8_t>(i), 0, 1, 0};
     }
     changed = false;
     out     = sanitize_alarm_snapshot(src, changed);
     CHECK(changed);
-    CHECK_EQ(out.count, 16);
+    CHECK_EQ(out.count, AlarmStorageSnapshot::maxAlarmCount);
 
     // Invalid entries are dropped
     src           = make_default_alarm_snapshot();

@@ -31,8 +31,11 @@ fi
 
 # test/stubs must come first so <hal/hal.h> and <mooncake_log.h> resolve to the
 # host stubs; real headers under main/ provide the units under test.
+# -D_GLIBCXX_ASSERTIONS turns on libstdc++ bounds checks (matching CI's newer,
+# hardened GCC) so out-of-bounds access fails locally too, not just on CI.
 "$CXX" -std=c++17 -Wall -Wextra -Werror \
     -DFMT_HEADER_ONLY \
+    -D_GLIBCXX_ASSERTIONS \
     -I test/stubs \
     -I main \
     -I "$LOG_SRC" \
