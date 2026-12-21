@@ -145,6 +145,12 @@ void Hal::i2c_init()
 {
     mclog::tagInfo(_tag, "i2c init");
 
+    // CONFIG_I2C_BUS_BACKWARD_CONFIG=n builds i2c_bus_v2.c on top of the new
+    // esp_driver_i2c master driver: every synchronous transaction (M5PM1, M5IOE1,
+    // CST820, ES8311, RX8130, BMI270 — raw i2c_master_dev or i2c_bus_device) is
+    // serialized per bus by the driver's bus_lock_mux, plus i2c_bus_v2's own
+    // per-port mutex. No extra HAL bus lock is needed; do not mix in the legacy
+    // i2c_driver_install path (that is what the M5PM1/M5IOE1 compat #error guards warn about).
     i2c_config_t conf = {
         .mode          = I2C_MODE_MASTER,
         .sda_io_num    = I2C_SDA_PIN,

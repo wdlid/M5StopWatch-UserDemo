@@ -402,7 +402,9 @@ void GeminiView::setState(gemini::SessionState state, bool isTalking, bool webCo
 void GeminiView::setStatusText(const std::string& status)
 {
     if (_status_label) {
-        _status_label->setText(status);
+        // One line only: long diagnostics (e.g. TLS heap stats) belong in the serial log, not on the watch face
+        static constexpr std::size_t kMaxStatusLen = 40;
+        _status_label->setText(status.size() <= kMaxStatusLen ? status : status.substr(0, kMaxStatusLen - 3) + "...");
     }
 }
 

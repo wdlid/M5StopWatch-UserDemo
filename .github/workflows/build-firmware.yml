@@ -99,6 +99,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install platformio esptool
 
+      - name: Run host unit tests
+        run: bash test/run_tests.sh
+
       - name: Build firmware with PlatformIO
         run: |
           pio run -e m5stack-stopwatch

@@ -75,20 +75,10 @@ void Hal::syncRtcTimeToSystem()
     struct tm tm_curr;
     _rx8130->getTime(&tm_curr);
 
-    // Temporarily set TZ to UTC to interpret RTC time as UTC
-    std::string current_tz = getenv("TZ") ? getenv("TZ") : "";
-    setenv("TZ", "UTC0", 1);
-    tzset();
-
-    time_t t = mktime(&tm_curr);
-
-    // Restore original TZ
-    if (!current_tz.empty()) {
-        setenv("TZ", current_tz.c_str(), 1);
-    } else {
-        unsetenv("TZ");
-    }
-    tzset();
+    // RTC stores UTC. tm_to_utc_time() interprets the broken-down time as UTC
+    // directly, so the process-global TZ is never mutated (setenv/tzset are not
+    // thread-safe and concurrent localtime_r() callers would otherwise see UTC0).
+    time_t t = tm_to_utc_time(tm_curr);
 
     struct timeval tv = {.tv_sec = t, .tv_usec = 0};
     settimeofday(&tv, NULL);
@@ -144,11 +134,14 @@ void Hal::sntp_sync()
 
 void Hal::setTimezone(std::string_view tz)
 {
-    setenv("TZ", tz.data(), 1);
+    // setenv() requires a NUL-terminated string; std::string_view::data() is not
+    // guaranteed to be one, so copy into a std::string first.
+    const std::string tz_str(tz);
+    setenv("TZ", tz_str.c_str(), 1);
     tzset();
     Settings settings("system", true);
-    settings.SetString("tz", std::string(tz));
-    mclog::tagInfo(_tag, "timezone updated to: {}", tz);
+    settings.SetString("tz", tz_str);
+    mclog::tagInfo(_tag, "timezone updated to: {}", tz_str);
 }
 
 std::string Hal::getTimezone()

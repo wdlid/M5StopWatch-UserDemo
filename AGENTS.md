@@ -32,6 +32,15 @@ pio run -e m5stack-stopwatch-recovery
 - Main build outputs are written to `.pio/build/m5stack-stopwatch/` (`firmware.bin`, `bootloader.bin`, `partitions.bin`, `ota_data_initial.bin`).
 - Recovery build outputs are written to `.pio/build/m5stack-stopwatch-recovery/` (`firmware.bin`).
 
+### Run Host Unit Tests
+```bash
+# Pure-logic unit tests (DNS wire parser, WS URL parser, Version::parse, alarm
+# storage sanitize/wakeup math, UTC time math, DateYmd, Stopwatch). No ESP-IDF needed.
+bash test/run_tests.sh
+```
+- Runs in CI (`build-firmware.yml`) before the firmware build; uses `clang++` (falls back to `g++`).
+- Testable pure logic lives in ESP-free headers: `main/hal/hal_types.h`, `main/apps/app_gemini/dns_wire.h`, `main/apps/app_gemini/ws_url.h`, `main/apps/app_setup/workers/version.h`. Keep them free of ESP-IDF/LVGL includes.
+
 ### Generate Merged Factory Binary (0x0 Offset)
 ```bash
 python3 scripts/merge_factory_bin.py
@@ -101,6 +110,7 @@ M5StopWatch-UserDemo/
 ├── components/                # External git components (auto-fetched, gitignored)
 ├── managed_components/        # ESP-IDF component manager packages (espressif__esp_codec_dev)
 ├── patches/                   # Local patches applied to M5IOE1 and M5PM1
+├── test/                      # Host unit tests (run_tests.sh + stubs), run in CI
 ├── scripts/
 │   ├── fetch_components.py    # PlatformIO pre-build dependency fetcher & patcher
 │   ├── fetch_repos.py         # Standalone ESP-IDF dependency fetcher (reads repos.json)

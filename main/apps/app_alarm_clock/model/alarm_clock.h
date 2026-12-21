@@ -73,6 +73,10 @@ public:
 
 private:
     bool persist();
+    // Reload the in-memory pool when NVS was changed by an external writer
+    // (e.g. the Gemini set_alarm voice tool). Self-persists write identical
+    // content, so they never trigger a reload and _last_triggered_date_key survives.
+    void syncFromStorageIfChanged();
 
     uitk::ObjectPool<Alarm> _alarms;
     uitk::Signal<const AlarmTriggeredEvent&> _on_triggered;

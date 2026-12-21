@@ -4,10 +4,12 @@
  * SPDX-License-Identifier: MIT
  */
 #include "ech_connector.h"
+#include "ws_url.h"
 
 #include <hal/hal.h>
 #include <mooncake_log.h>
 #include <esp_crt_bundle.h>
+#include <esp_heap_caps.h>
 #include <esp_http_client.h>
 #include <esp_log.h>
 #include <esp_random.h>
@@ -44,7 +46,7 @@ struct EndpointCache {
     std::string dohUrl1;
     std::string dohUrl2;
     std::string connectIp;
-    bool dohEnabled = false;
+    bool dohEnabled       = false;
     uint32_t resolvedAtMs = 0;
     ResolvedEndpoint endpoint;
     std::string preferredIp;
@@ -61,46 +63,6 @@ uint32_t now_ms()
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
 }
 
-constexpr uint16_t DNS_TYPE_A     = 1;
-constexpr uint16_t DNS_CLASS_IN   = 1;
-
-uint16_t read_u16_be(const uint8_t* p)
-{
-    return (static_cast<uint16_t>(p[0]) << 8) | static_cast<uint16_t>(p[1]);
-}
-
-bool skip_dns_name(const uint8_t* buf, std::size_t len, std::size_t& offset)
-{
-    std::size_t jumps = 0;
-    while (true) {
-        if (offset >= len) {
-            return false;
-        }
-        uint8_t b = buf[offset];
-        if (b == 0) {
-            offset += 1;
-            return true;
-        } else if ((b & 0xC0) == 0xC0) {
-            if (offset + 2 > len) {
-                return false;
-            }
-            offset += 2;
-            return true;
-        } else if ((b & 0xC0) != 0) {
-            return false;
-        } else {
-            std::size_t label_len = b;
-            if (offset + 1 + label_len > len) {
-                return false;
-            }
-            offset += 1 + label_len;
-        }
-        if (++jumps > 128) {
-            return false;
-        }
-    }
-}
-
 std::string base64url_encode_no_pad(const uint8_t* data, std::size_t len)
 {
     std::size_t olen = 0;
@@ -111,8 +73,10 @@ std::string base64url_encode_no_pad(const uint8_t* data, std::size_t len)
     }
     std::string out(reinterpret_cast<char*>(buf.data()), olen);
     for (char& c : out) {
-        if (c == '+') c = '-';
-        else if (c == '/') c = '_';
+        if (c == '+')
+            c = '-';
+        else if (c == '/')
+            c = '_';
     }
     while (!out.empty() && out.back() == '=') {
         out.pop_back();
@@ -151,7 +115,7 @@ esp_err_t doh_http_event_handler(esp_http_client_event_t* evt)
 
 struct DohBatchQuery {
     std::string domain;
-    uint16_t qtype = DNS_TYPE_A;
+    uint16_t qtype             = DNS_TYPE_A;
     DnsLookupResult* outResult = nullptr;
 };
 
@@ -212,186 +176,7 @@ bool doh_query_batch(const std::string& dohUrl, std::vector<DohBatchQuery>& quer
     return any_ok;
 }
 
-bool parse_ws_url(const std::string& url,
-                  bool& isTls,
-                  std::string& host,
-                  uint16_t& port,
-                  std::string& pathAndQuery)
-{
-    std::string trimmed = url;
-    while (!trimmed.empty() && std::isspace(static_cast<unsigned char>(trimmed.front()))) trimmed.erase(trimmed.begin());
-    while (!trimmed.empty() && std::isspace(static_cast<unsigned char>(trimmed.back()))) trimmed.pop_back();
-
-    std::size_t scheme_end = trimmed.find("://");
-    if (scheme_end == std::string::npos) {
-        return false;
-    }
-    std::string scheme = trimmed.substr(0, scheme_end);
-    for (char& c : scheme) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-
-    if (scheme == "wss" || scheme == "https") {
-        isTls = true;
-        port  = 443;
-    } else if (scheme == "ws" || scheme == "http") {
-        isTls = false;
-        port  = 80;
-    } else {
-        return false;
-    }
-
-    std::size_t authority_start = scheme_end + 3;
-    std::size_t path_start      = trimmed.find('/', authority_start);
-    std::size_t query_start     = trimmed.find('?', authority_start);
-
-    std::size_t host_port_end = std::string::npos;
-    if (path_start != std::string::npos && query_start != std::string::npos) {
-        host_port_end = std::min(path_start, query_start);
-    } else if (path_start != std::string::npos) {
-        host_port_end = path_start;
-    } else if (query_start != std::string::npos) {
-        host_port_end = query_start;
-    }
-
-    std::string authority = (host_port_end == std::string::npos)
-                                ? trimmed.substr(authority_start)
-                                : trimmed.substr(authority_start, host_port_end - authority_start);
-    if (authority.empty()) {
-        return false;
-    }
-
-    if (host_port_end == std::string::npos) {
-        pathAndQuery = "/";
-    } else if (trimmed[host_port_end] == '?') {
-        pathAndQuery = "/" + trimmed.substr(host_port_end);
-    } else {
-        pathAndQuery = trimmed.substr(host_port_end);
-    }
-
-    std::size_t colon = authority.rfind(':');
-    if (colon != std::string::npos) {
-        host = authority.substr(0, colon);
-        int parsed_port = std::atoi(authority.substr(colon + 1).c_str());
-        if (parsed_port > 0 && parsed_port <= 65535) {
-            port = static_cast<uint16_t>(parsed_port);
-        }
-    } else {
-        host = authority;
-    }
-
-    return !host.empty();
-}
-
 }  // namespace
-
-void DnsLookupResult::merge(const DnsLookupResult& other)
-{
-    for (const auto& ip : other.ipv4Addrs) {
-        if (std::find(ipv4Addrs.begin(), ipv4Addrs.end(), ip) == ipv4Addrs.end()) {
-            ipv4Addrs.push_back(ip);
-        }
-    }
-    for (const auto& ip : other.ipv4Hints) {
-        if (std::find(ipv4Hints.begin(), ipv4Hints.end(), ip) == ipv4Hints.end()) {
-            ipv4Hints.push_back(ip);
-        }
-    }
-}
-
-std::string DnsLookupResult::firstIpv4() const
-{
-    if (!ipv4Addrs.empty()) return ipv4Addrs.front();
-    if (!ipv4Hints.empty()) return ipv4Hints.front();
-    return {};
-}
-
-bool buildDnsQuery(const std::string& domain, uint16_t qtype, std::vector<uint8_t>& outPacket)
-{
-    std::string trimmed = domain;
-    while (!trimmed.empty() && (trimmed.back() == '.' || trimmed.back() == ' ')) {
-        trimmed.pop_back();
-    }
-    if (trimmed.empty()) {
-        return false;
-    }
-
-    outPacket = {
-        0x12, 0x34,  // ID
-        0x01, 0x00,  // Flags (RD=1)
-        0x00, 0x01,  // QDCOUNT = 1
-        0x00, 0x00,  // ANCOUNT = 0
-        0x00, 0x00,  // NSCOUNT = 0
-        0x00, 0x00,  // ARCOUNT = 0
-    };
-
-    std::size_t start = 0;
-    while (start < trimmed.size()) {
-        std::size_t dot = trimmed.find('.', start);
-        std::string label = (dot == std::string::npos) ? trimmed.substr(start) : trimmed.substr(start, dot - start);
-        if (label.empty() || label.size() > 63) {
-            return false;
-        }
-        outPacket.push_back(static_cast<uint8_t>(label.size()));
-        outPacket.insert(outPacket.end(), label.begin(), label.end());
-        if (dot == std::string::npos) {
-            break;
-        }
-        start = dot + 1;
-    }
-    outPacket.push_back(0x00);
-
-    outPacket.push_back(static_cast<uint8_t>((qtype >> 8) & 0xFF));
-    outPacket.push_back(static_cast<uint8_t>(qtype & 0xFF));
-    outPacket.push_back(static_cast<uint8_t>((DNS_CLASS_IN >> 8) & 0xFF));
-    outPacket.push_back(static_cast<uint8_t>(DNS_CLASS_IN & 0xFF));
-    return true;
-}
-
-bool parseDnsResponse(const uint8_t* packet, std::size_t len, DnsLookupResult& outResult)
-{
-    if (packet == nullptr || len < 12) {
-        return false;
-    }
-
-    uint16_t qdcount = read_u16_be(packet + 4);
-    uint16_t ancount = read_u16_be(packet + 6);
-
-    std::size_t offset = 12;
-    for (uint16_t i = 0; i < qdcount; ++i) {
-        if (!skip_dns_name(packet, len, offset) || offset + 4 > len) {
-            return false;
-        }
-        offset += 4;
-    }
-
-    for (uint16_t i = 0; i < ancount; ++i) {
-        if (!skip_dns_name(packet, len, offset) || offset + 10 > len) {
-            return false;
-        }
-
-        uint16_t rtype    = read_u16_be(packet + offset);
-        uint16_t rdlength = read_u16_be(packet + offset + 8);
-        offset += 10;
-
-        if (offset + rdlength > len) {
-            return false;
-        }
-
-        const uint8_t* rdata = packet + offset;
-        offset += rdlength;
-
-        if (rtype == DNS_TYPE_A && rdlength == 4) {
-            char ip_buf[20] = {};
-            std::snprintf(ip_buf, sizeof(ip_buf), "%u.%u.%u.%u", rdata[0], rdata[1], rdata[2], rdata[3]);
-            std::string ip_str(ip_buf);
-            if (std::find(outResult.ipv4Addrs.begin(), outResult.ipv4Addrs.end(), ip_str) ==
-                outResult.ipv4Addrs.end()) {
-                outResult.ipv4Addrs.push_back(ip_str);
-            }
-        }
-    }
-
-    return true;
-}
 
 bool resolveHostAndEch(const std::string& targetHost, const DohEchOptions& opts, ResolvedEndpoint& outEndpoint)
 {
@@ -406,14 +191,13 @@ bool resolveHostAndEch(const std::string& targetHost, const DohEchOptions& opts,
         auto& cache = get_endpoint_cache();
         std::lock_guard<std::mutex> lock(cache.mutex);
         const uint32_t now = now_ms();
-        if (cache.resolvedAtMs != 0 && (now - cache.resolvedAtMs) < 600000 &&
-            cache.host == host && cache.dohEnabled == opts.dohEnabled &&
-            cache.dohUrl1 == opts.dohUrl1 && cache.dohUrl2 == opts.dohUrl2 &&
-            cache.connectIp == opts.connectIp &&
-            !cache.endpoint.candidateIps.empty()) {
+        if (cache.resolvedAtMs != 0 && (now - cache.resolvedAtMs) < 600000 && cache.host == host &&
+            cache.dohEnabled == opts.dohEnabled && cache.dohUrl1 == opts.dohUrl1 && cache.dohUrl2 == opts.dohUrl2 &&
+            cache.connectIp == opts.connectIp && !cache.endpoint.candidateIps.empty()) {
             outEndpoint = cache.endpoint;
             if (!cache.preferredIp.empty()) {
-                auto it = std::find(outEndpoint.candidateIps.begin(), outEndpoint.candidateIps.end(), cache.preferredIp);
+                auto it =
+                    std::find(outEndpoint.candidateIps.begin(), outEndpoint.candidateIps.end(), cache.preferredIp);
                 if (it != outEndpoint.candidateIps.end() && it != outEndpoint.candidateIps.begin()) {
                     std::rotate(outEndpoint.candidateIps.begin(), it, it + 1);
                 }
@@ -467,7 +251,7 @@ bool resolveHostAndEch(const std::string& targetHost, const DohEchOptions& opts,
         struct addrinfo* res  = nullptr;
         if (getaddrinfo(host.c_str(), nullptr, &hints, &res) == 0 && res != nullptr) {
             for (struct addrinfo* p = res; p != nullptr; p = p->ai_next) {
-                auto* ipv4 = reinterpret_cast<struct sockaddr_in*>(p->ai_addr);
+                auto* ipv4                   = reinterpret_cast<struct sockaddr_in*>(p->ai_addr);
                 char ip_str[INET_ADDRSTRLEN] = {};
                 if (inet_ntop(AF_INET, &(ipv4->sin_addr), ip_str, sizeof(ip_str)) != nullptr) {
                     outEndpoint.candidateIps.emplace_back(ip_str);
@@ -588,7 +372,7 @@ bool EchWebSocketClient::openTcpSocket(const std::string& ip, uint16_t port, int
             close(sock);
             return false;
         }
-        int so_error = 0;
+        int so_error  = 0;
         socklen_t len = sizeof(so_error);
         if (getsockopt(sock, SOL_SOCKET, SO_ERROR, &so_error, &len) < 0 || so_error != 0) {
             close(sock);
@@ -600,8 +384,7 @@ bool EchWebSocketClient::openTcpSocket(const std::string& ip, uint16_t port, int
     fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
     int nodelay = 1;
     setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
-    int rcvbuf = 32768;
-    setsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
+    // No SO_RCVBUF here: lwIP only enforces recv_bufsize for UDP/raw sockets, it is a no-op for TCP
 
     struct timeval rw_tv = {.tv_sec = 4, .tv_usec = 0};
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &rw_tv, sizeof(rw_tv));
@@ -631,7 +414,7 @@ static int socket_bio_recv(void* ctx, unsigned char* buf, std::size_t len)
     if (fd < 0) return MBEDTLS_ERR_NET_INVALID_CONTEXT;
     ssize_t ret = ::recv(fd, buf, len, 0);
     if (ret == 0) {
-        return 0; // Clean EOF
+        return 0;  // Clean EOF
     }
     if (ret < 0) {
         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
@@ -645,10 +428,8 @@ static int socket_bio_recv(void* ctx, unsigned char* buf, std::size_t len)
     return static_cast<int>(ret);
 }
 
-bool EchWebSocketClient::performTlsHandshake(const std::string& targetHost,
-                                             const std::string& sniHostname,
-                                             bool preferTls13,
-                                             std::string& outError)
+bool EchWebSocketClient::performTlsHandshake(const std::string& targetHost, const std::string& sniHostname,
+                                             bool preferTls13, std::string& outError)
 {
     if (_abort.load()) {
         outError = "Handshake aborted";
@@ -699,7 +480,16 @@ bool EchWebSocketClient::performTlsHandshake(const std::string& targetHost,
 
     ret = mbedtls_ssl_setup(&_ssl, &_conf);
     if (ret != 0) {
-        outError = "mbedtls_ssl_setup failed";
+        char err_buf[96] = {};
+        mbedtls_strerror(ret, err_buf, sizeof(err_buf));
+        char detail[256] = {};
+        std::snprintf(detail, sizeof(detail),
+                      "mbedtls_ssl_setup failed (-0x%04X: %s, int_free=%u, int_blk=%u, psram_free=%u)",
+                      static_cast<unsigned>(-ret), err_buf,
+                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+        outError = detail;
         return false;
     }
 
@@ -820,10 +610,8 @@ int EchWebSocketClient::tlsReadExact(uint8_t* buf, std::size_t len, int timeoutM
     return static_cast<int>(got);
 }
 
-bool EchWebSocketClient::performWsUpgrade(const std::string& hostHeader,
-                                          const std::string& pathAndQuery,
-                                          const std::string& bearerToken,
-                                          const std::string& apiKeyHeader,
+bool EchWebSocketClient::performWsUpgrade(const std::string& hostHeader, const std::string& pathAndQuery,
+                                          const std::string& bearerToken, const std::string& apiKeyHeader,
                                           std::string& outError)
 {
     uint8_t rand_key[16];
@@ -906,11 +694,8 @@ bool EchWebSocketClient::performWsUpgrade(const std::string& hostHeader,
     return true;
 }
 
-bool EchWebSocketClient::connect(const std::string& wsUrl,
-                                 const std::string& bearerToken,
-                                 const std::string& apiKeyHeader,
-                                 const DohEchOptions& opts,
-                                 std::string& outError)
+bool EchWebSocketClient::connect(const std::string& wsUrl, const std::string& bearerToken,
+                                 const std::string& apiKeyHeader, const DohEchOptions& opts, std::string& outError)
 {
     _abort = false;
     disconnect();
@@ -1052,9 +837,7 @@ bool EchWebSocketClient::sendPing()
     return sendWsFrame(0x09, nullptr, 0);
 }
 
-bool EchWebSocketClient::poll(int timeoutMs,
-                              const OnTextCallback& onText,
-                              const OnBinaryCallback& onBinary,
+bool EchWebSocketClient::poll(int timeoutMs, const OnTextCallback& onText, const OnBinaryCallback& onBinary,
                               const OnErrorCallback& onError)
 {
     if (!_connected || _sockfd < 0) {
@@ -1062,7 +845,7 @@ bool EchWebSocketClient::poll(int timeoutMs,
     }
 
     uint8_t hdr2[2] = {};
-    int r = tlsReadExact(hdr2, 2, timeoutMs);
+    int r           = tlsReadExact(hdr2, 2, timeoutMs);
     if (r == 0) {
         return true;  // Timeout, no frame ready
     }

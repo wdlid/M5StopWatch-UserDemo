@@ -83,8 +83,10 @@ void Hal::ioe_init()
 
     _vibrator_init();
 
-    // Make sure PY32_L3B_EN_PIN is set to HIGH
-    while (1) {
+    // Make sure PY32_L3B_EN_PIN is set to HIGH. Retries are bounded so a glitchy or
+    // dead IO expander cannot hang boot before display/LVGL init (black brick).
+    constexpr int kL3bEnMaxRetries = 20;  // ~1.6s at 80ms per attempt
+    while (_l3b_en_retry_count < kL3bEnMaxRetries) {
         delay(80);
         if (_ioe->digitalRead(PY32_L3B_EN_PIN) == 1) {
             break;
@@ -92,6 +94,10 @@ void Hal::ioe_init()
         _ioe->digitalWrite(PY32_L3B_EN_PIN, 1);
         _l3b_en_retry_count++;
         mclog::tagInfo(_tag, "set L3B_EN HIGH, retry count: {}", _l3b_en_retry_count);
+    }
+
+    if (_ioe->digitalRead(PY32_L3B_EN_PIN) != 1) {
+        mclog::tagError(_tag, "L3B_EN readback still LOW after {} retries, continuing boot", _l3b_en_retry_count);
     }
 }
 

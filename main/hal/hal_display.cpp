@@ -219,9 +219,10 @@ static std::unique_ptr<M5StopWatch> _display;
 static std::unique_ptr<LGFX_Sprite> _canvas;
 static std::unique_ptr<Cst820> _cst820;
 
-static bool _screen_sleeping            = false;
+// Touched from the main task, lvgl_rtos_task (read_cb) and gemini_live (PTT wake).
+static std::atomic<bool> _screen_sleeping{false};
 static uint32_t _screen_timeout_sec     = 30;
-static uint32_t _last_activity_time     = 0;
+static std::atomic<uint32_t> _last_activity_time{0};
 static uint32_t _last_wake_time         = 0;
 static uint32_t _screen_sleep_start_ms  = 0;
 static bool _motion_quick_sleep_active  = false;
@@ -457,26 +458,32 @@ void Hal::updateCanvas()
 
 void Hal::setBackLightBrightness(int brightness, bool saveToSettings)
 {
-    _bl_brightness = uitk::clamp(brightness, 0, 100);
+    const int bl = uitk::clamp(brightness, 0, 100);
+    _bl_brightness.store(bl);
 
-    if (!_screen_sleeping) {
-        int set_target = uitk::map_range(_bl_brightness, 0, 100, 0, 255);
+    if (!_screen_sleeping.load()) {
+        const int set_target = uitk::map_range(bl, 0, 100, 0, 255);
+
+        // Panel writes go over SPI2 shared with lvgl_flush_cb; serialize with the
+        // LVGL mutex (drain in-flight flushes). Safe when already held (UI callers).
+        {
+            LvglDrainGuard drain;
+            _display->setBrightness(set_target);
+        }
 
         // Never illuminate the redundant power LED while the AMOLED is on. Turn
         // it back on only when brightness is explicitly set to zero.
-        if (_bl_brightness > 0) {
+        if (bl > 0) {
             setPowerLed(false);
-        }
-        _display->setBrightness(set_target);
-        if (_bl_brightness == 0) {
+        } else {
             setPowerLed(true);
         }
     }
 
     if (saveToSettings) {
         Settings settings(std::string(Hal::SettingsNs), true);
-        settings.SetInt("bl_lev", _bl_brightness);
-        mclog::tagInfo(_tag, "brightness saved to settings: {}", _bl_brightness);
+        settings.SetInt("bl_lev", bl);
+        mclog::tagInfo(_tag, "brightness saved to settings: {}", bl);
     }
 }
 
@@ -484,9 +491,8 @@ int Hal::getBackLightBrightness(bool loadFromSettings)
 {
     if (loadFromSettings) {
         Settings settings(std::string(Hal::SettingsNs), false);
-        _bl_brightness = settings.GetInt("bl_lev", 80);
-        _bl_brightness = uitk::clamp(_bl_brightness, 10, 100);
-        mclog::tagInfo(_tag, "brightness loaded from settings: {}", _bl_brightness);
+        _bl_brightness.store(uitk::clamp(settings.GetInt("bl_lev", 80), 10, 100));
+        mclog::tagInfo(_tag, "brightness loaded from settings: {}", _bl_brightness.load());
     }
     return _bl_brightness;
 }
@@ -595,7 +601,7 @@ void Hal::wakeScreen(bool userInteractive)
             lv_refr_now(nullptr);
         }
         if (_display) {
-            int set_target = uitk::map_range(_bl_brightness, 0, 100, 0, 255);
+            int set_target = uitk::map_range(_bl_brightness.load(), 0, 100, 0, 255);
             _display->setBrightness(set_target);
         }
     }

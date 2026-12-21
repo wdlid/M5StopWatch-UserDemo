@@ -12,8 +12,8 @@
 
 static const std::string_view _tag = "HAL-EyeCare";
 
-static bool _eye_care_enabled            = false;
-static int _last_eye_reminder_minute     = -1;
+static std::atomic<bool> _eye_care_enabled{false};
+static std::atomic<int> _last_eye_reminder_minute{-1};
 static uint32_t _last_eye_check_ms       = 0;
 
 void Hal::setEyeCareReminder(bool enabled, bool saveToSettings)
@@ -44,7 +44,7 @@ bool Hal::getEyeCareReminder(bool loadFromSettings)
         } else {
             _last_eye_reminder_minute = -1;
         }
-        mclog::tagInfo(_tag, "eye care reminder loaded from settings: {}", _eye_care_enabled);
+        mclog::tagInfo(_tag, "eye care reminder loaded from settings: {}", _eye_care_enabled.load());
     }
     return _eye_care_enabled;
 }

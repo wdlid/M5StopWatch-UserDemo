@@ -22,7 +22,6 @@ namespace {
 
 constexpr const char* _alarm_settings_namespace = "alarm";
 constexpr const char* _alarm_storage_key        = "storage";
-constexpr uint8_t _alarm_storage_version        = 1;
 constexpr std::size_t _alarm_beep_count         = 4;
 constexpr TickType_t _alarm_beep_interval       = pdMS_TO_TICKS(180);
 constexpr TickType_t _alarm_cycle_interval      = pdMS_TO_TICKS(720);
@@ -30,52 +29,6 @@ constexpr uint16_t _alarm_vibrate_duration_ms   = 70;
 constexpr uint8_t _alarm_vibrate_strength       = 90;
 constexpr int _alarm_tone_frequency_hz          = 1760;
 constexpr float _alarm_tone_duration_sec        = 0.07f;
-
-AlarmStorageSnapshot make_default_snapshot()
-{
-    AlarmStorageSnapshot snapshot;
-    snapshot.version  = _alarm_storage_version;
-    snapshot.count    = 0;
-    snapshot.reserved = 0;
-    snapshot.alarms.fill({});
-    return snapshot;
-}
-
-AlarmStorageSnapshot sanitize_snapshot(const AlarmStorageSnapshot& source, bool& changed)
-{
-    AlarmStorageSnapshot sanitized = make_default_snapshot();
-
-    if (source.version != _alarm_storage_version) {
-        changed = true;
-        mclog::tagWarn(_tag, "unsupported alarm storage version: {}", source.version);
-        return sanitized;
-    }
-
-    changed = changed || source.reserved != 0;
-
-    const std::size_t input_count = std::min<std::size_t>(source.count, AlarmStorageSnapshot::maxAlarmCount);
-    changed                       = changed || input_count != source.count;
-
-    for (std::size_t index = 0; index < input_count; ++index) {
-        const auto& entry = source.alarms[index];
-        if (!entry.isValid()) {
-            changed = true;
-            mclog::tagWarn(_tag, "drop invalid alarm storage entry {}, hour={}, minute={}, enabled={}", index,
-                           entry.hour, entry.minute, entry.enabled);
-            continue;
-        }
-
-        auto& out    = sanitized.alarms[sanitized.count++];
-        out.hour     = entry.hour;
-        out.minute   = entry.minute;
-        out.enabled  = entry.enabled != 0 ? 1 : 0;
-        out.reserved = 0;
-
-        changed = changed || entry.reserved != 0;
-    }
-
-    return sanitized;
-}
 
 class AlarmController {
 public:
@@ -197,34 +150,12 @@ uint32_t Hal::secondsUntilNextAlarmWakeup()
     }
 
     const int now_tod = local_tm.tm_hour * 3600 + local_tm.tm_min * 60 + local_tm.tm_sec;
-    uint32_t best_sec = 0;
-
-    const std::size_t count = std::min<std::size_t>(snapshot.count, AlarmStorageSnapshot::maxAlarmCount);
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& entry = snapshot.alarms[i];
-        if (!entry.isValid() || entry.enabled == 0) {
-            continue;
-        }
-
-        const int alarm_tod = static_cast<int>(entry.hour) * 3600 + static_cast<int>(entry.minute) * 60;
-        int delta           = alarm_tod - now_tod;
-        if (delta <= 0) {
-            delta += 24 * 3600;
-        }
-
-        // Wake early so full reboot + HAL init can finish before the alarm minute.
-        const uint32_t wake_sec = static_cast<uint32_t>(std::max(delta - 20, 1));
-        if (best_sec == 0 || wake_sec < best_sec) {
-            best_sec = wake_sec;
-        }
-    }
-
-    return best_sec;
+    return next_alarm_wakeup_seconds(snapshot, now_tod);
 }
 
 bool Hal::loadAlarmStorage(AlarmStorageSnapshot& snapshot)
 {
-    snapshot = make_default_snapshot();
+    snapshot = make_default_alarm_snapshot();
 
     Settings settings(_alarm_settings_namespace);
     size_t blob_size = 0;
@@ -253,7 +184,7 @@ bool Hal::loadAlarmStorage(AlarmStorageSnapshot& snapshot)
     }
 
     bool repaired = false;
-    snapshot      = sanitize_snapshot(raw_snapshot, repaired);
+    snapshot      = sanitize_alarm_snapshot(raw_snapshot, repaired);
     if (repaired) {
         mclog::tagWarn(_tag, "alarm storage repaired during load, count: {}", snapshot.count);
     }
@@ -264,7 +195,7 @@ bool Hal::loadAlarmStorage(AlarmStorageSnapshot& snapshot)
 bool Hal::saveAlarmStorage(const AlarmStorageSnapshot& snapshot)
 {
     bool changed                   = false;
-    AlarmStorageSnapshot sanitized = sanitize_snapshot(snapshot, changed);
+    AlarmStorageSnapshot sanitized = sanitize_alarm_snapshot(snapshot, changed);
     Settings settings(_alarm_settings_namespace, true);
     const esp_err_t ret = settings.SetBlob(_alarm_storage_key, &sanitized, sizeof(sanitized));
     if (ret != ESP_OK) {

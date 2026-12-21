@@ -1248,31 +1248,30 @@ void Hal::audio_init()
 
 void Hal::setSpeakerVolume(int volume, bool saveToSettings)
 {
-    _spk_volume = volume;
-    _spk_volume = uitk::clamp(_spk_volume, 0, 100);
+    const int vol = uitk::clamp(volume, 0, 100);
+    _spk_volume.store(vol);
 
-    mclog::tagInfo(_tag, "set speaker volume to {}", _spk_volume);
-    _audio_codec.setVolume(_spk_volume);
+    mclog::tagInfo(_tag, "set speaker volume to {}", vol);
+    _audio_codec.setVolume(vol);
 
     if (saveToSettings) {
         Settings settings(std::string(Hal::SettingsNs), true);
-        settings.SetInt("spk_vol", _spk_volume);
-        mclog::tagInfo(_tag, "volume saved to settings: {}", _spk_volume);
+        settings.SetInt("spk_vol", vol);
+        mclog::tagInfo(_tag, "volume saved to settings: {}", vol);
     }
 }
 
 int Hal::getSpeakerVolume(bool loadFromSettings)
 {
-    _spk_volume = _audio_codec.getVolume();
+    _spk_volume.store(_audio_codec.getVolume());
 
     if (loadFromSettings) {
         Settings settings(std::string(Hal::SettingsNs), false);
-        _spk_volume = settings.GetInt("spk_vol", 80);
-        _spk_volume = uitk::clamp(_spk_volume, 0, 100);
-        mclog::tagInfo(_tag, "volume loaded from settings: {}", _spk_volume);
+        _spk_volume.store(uitk::clamp(settings.GetInt("spk_vol", 80), 0, 100));
+        mclog::tagInfo(_tag, "volume loaded from settings: {}", _spk_volume.load());
     }
 
-    return _spk_volume;
+    return _spk_volume.load();
 }
 
 void Hal::audioRecord(std::vector<int16_t>& data, uint16_t durationMs, float gain)

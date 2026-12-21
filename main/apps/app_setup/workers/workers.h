@@ -298,7 +298,7 @@ private:
     struct UpdateInfo {
         std::string latestVersion;
         std::string downloadUrl;
-        size_t fileSize      = 0;
+        size_t fileSize = 0;
         std::string errorMsg;
         int progress         = 0;
         size_t bytesReceived = 0;

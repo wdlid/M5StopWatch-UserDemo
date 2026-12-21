@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "utils/button/Button_Class.hpp"
+#include "hal_types.h"
 #include <apps/common/common.h>
 #include <memory>
 #include <cstdint>
@@ -20,83 +21,6 @@
 #include <mutex>
 #include <atomic>
 #include <M5GFX.h>
-
-/**
- * @brief
- *
- */
-struct AlarmStorageEntry {
-    uint8_t hour     = 0;
-    uint8_t minute   = 0;
-    uint8_t enabled  = 0;
-    uint8_t reserved = 0;
-
-    bool isValid() const
-    {
-        return hour < 24 && minute < 60 && enabled <= 1;
-    }
-};
-
-/**
- * @brief
- *
- */
-struct AlarmStorageSnapshot {
-    static constexpr std::size_t maxAlarmCount = 16;
-
-    uint8_t version                                     = 1;
-    uint8_t count                                       = 0;
-    uint16_t reserved                                   = 0;
-    std::array<AlarmStorageEntry, maxAlarmCount> alarms = {};
-};
-
-/**
- * @brief
- *
- */
-struct TimeHms {
-    uint8_t hour   = 0;
-    uint8_t minute = 0;
-    uint8_t second = 0;
-
-    bool isValid() const
-    {
-        return hour < 24 && minute < 60 && second < 60;
-    }
-};
-
-/**
- * @brief
- *
- */
-struct DateYmd {
-    uint16_t year = 2026;
-    uint8_t month = 1;
-    uint8_t day   = 1;
-
-    static bool isLeapYear(uint16_t year)
-    {
-        return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
-    }
-
-    static uint8_t daysInMonth(uint16_t year, uint8_t month)
-    {
-        static constexpr uint8_t month_days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-        if (month < 1 || month > 12) {
-            return 0;
-        }
-        if (month == 2 && isLeapYear(year)) {
-            return 29;
-        }
-        return month_days[month - 1];
-    }
-
-    bool isValid() const
-    {
-        const uint8_t max_day = daysInMonth(year, month);
-        return year >= 2000 && year <= 2099 && max_day != 0 && day >= 1 && day <= max_day;
-    }
-};
 
 /**
  * @brief
@@ -363,17 +287,11 @@ public:
     bool shouldShowGuide();
 
     /* ----------------------------------- OTA ---------------------------------- */
-    enum class OtaState {
-        Idle,
-        Ready,
-        Flashing,
-        Success,
-        Failed
-    };
+    enum class OtaState { Idle, Ready, Flashing, Success, Failed };
 
     struct OtaStatus {
-        OtaState state = OtaState::Idle;
-        int progress   = 0;
+        OtaState state            = OtaState::Idle;
+        int progress              = 0;
         std::size_t bytesReceived = 0;
         std::size_t totalBytes    = 0;
         std::string runningPartition;
@@ -400,8 +318,9 @@ private:
     i2c_bus_handle_t _i2c_bus = nullptr;
     ImuData _imu_data;
     ButtonConfig _btn_config;
-    int _bl_brightness = 80;
-    int _spk_volume    = 80;
+    // Written from the gemini_live task (voice tool calls) as well as the main task.
+    std::atomic<int> _bl_brightness{80};
+    std::atomic<int> _spk_volume{80};
     std::atomic<bool> _poweroff_requested{false};
     std::atomic<bool> _stopwatch_running{false};
 

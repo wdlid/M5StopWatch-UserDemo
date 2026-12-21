@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include "version.h"
 #include "workers.h"
 #include <apps/common/common.h>
 #include <apps/common/key_manager/key_manager.h>
@@ -34,8 +35,7 @@ namespace {
 constexpr const char* _tag = "Setup-Update";
 constexpr const char* GITHUB_RELEASES_URL =
     "https://api.github.com/repos/wdlid/M5StopWatch-UserDemo/releases?per_page=5";
-constexpr const char* GITHUB_LATEST_URL =
-    "https://api.github.com/repos/wdlid/M5StopWatch-UserDemo/releases/latest";
+constexpr const char* GITHUB_LATEST_URL = "https://api.github.com/repos/wdlid/M5StopWatch-UserDemo/releases/latest";
 
 std::string format_bytes(std::size_t bytes)
 {
@@ -51,62 +51,15 @@ std::string format_bytes(std::size_t bytes)
     return std::string(buf);
 }
 
-struct Version {
-    int major = 0;
-    int minor = 0;
-    int patch = 0;
-
-    static Version parse(std::string_view str)
-    {
-        Version v;
-        size_t i = 0;
-        while (i < str.size() && (str[i] == ' ' || str[i] == 'v' || str[i] == 'V')) {
-            i++;
-        }
-        int parts[3]   = {0, 0, 0};
-        int part_idx   = 0;
-        bool has_digit = false;
-        while (i < str.size() && part_idx < 3) {
-            if (std::isdigit(static_cast<unsigned char>(str[i]))) {
-                parts[part_idx] = parts[part_idx] * 10 + (str[i] - '0');
-                has_digit       = true;
-            } else if (str[i] == '.') {
-                part_idx++;
-            } else {
-                break;
-            }
-            i++;
-        }
-        if (has_digit) {
-            v.major = parts[0];
-            v.minor = parts[1];
-            v.patch = parts[2];
-        }
-        return v;
-    }
-
-    bool operator>(const Version& o) const
-    {
-        if (major != o.major) return major > o.major;
-        if (minor != o.minor) return minor > o.minor;
-        return patch > o.patch;
-    }
-
-    bool operator<=(const Version& o) const
-    {
-        return !(*this > o);
-    }
-};
-
 struct HttpRespBuf {
     std::string body;
-    size_t max_size                = 64 * 1024;
-    FILE* file                     = nullptr;
-    size_t expected_size           = 0;
-    size_t received_bytes          = 0;
-    size_t total_bytes             = 0;
-    int last_progress              = -1;
-    bool write_error               = false;
+    size_t max_size               = 64 * 1024;
+    FILE* file                    = nullptr;
+    size_t expected_size          = 0;
+    size_t received_bytes         = 0;
+    size_t total_bytes            = 0;
+    int last_progress             = -1;
+    bool write_error              = false;
     std::atomic<bool>* abort_flag = nullptr;
     std::function<void(size_t received, size_t total, int progress)> on_progress;
 };
@@ -122,7 +75,7 @@ esp_err_t http_event_cb(esp_http_client_event_t* evt)
             int status = esp_http_client_get_status_code(evt->client);
             if (status >= 200 && status < 300) {
                 if (b->total_bytes == 0) {
-                    int64_t cl = esp_http_client_get_content_length(evt->client);
+                    int64_t cl     = esp_http_client_get_content_length(evt->client);
                     b->total_bytes = (cl > 0) ? static_cast<size_t>(cl) : b->expected_size;
                 }
                 size_t written = fwrite(evt->data, 1, evt->data_len, b->file);
@@ -147,6 +100,24 @@ esp_err_t http_event_cb(esp_http_client_event_t* evt)
         }
     }
     return ESP_OK;
+}
+
+// Module-level guards: at most one check / OTA download task may be in flight.
+// The worker may drop its context reference (timeout, cancel, destructor) while
+// the background task is still blocked in esp_http_client_perform() (socket
+// timeout up to 6s/20s); overlapping ota_download_tasks would race on
+// /spiflash/update.bin and leak TLS buffers.
+std::atomic<bool> g_check_task_active{false};
+std::atomic<bool> g_ota_task_active{false};
+constexpr uint32_t kTaskIdleWaitMs = 2000;
+
+bool wait_task_idle(std::atomic<bool>& flag)
+{
+    const uint32_t start = GetHAL().millis();
+    while (flag.load() && GetHAL().millis() - start < kTaskIdleWaitMs) {
+        vTaskDelay(pdMS_TO_TICKS(25));
+    }
+    return !flag.load();
 }
 
 }  // namespace
@@ -355,21 +326,21 @@ public:
 
     bool consumeCenterClicked()
     {
-        bool clicked = _center_clicked;
+        bool clicked    = _center_clicked;
         _center_clicked = false;
         return clicked;
     }
 
     bool consumeLaterClicked()
     {
-        bool clicked = _later_clicked;
+        bool clicked   = _later_clicked;
         _later_clicked = false;
         return clicked;
     }
 
     bool consumeUpdateClicked()
     {
-        bool clicked = _update_clicked;
+        bool clicked    = _update_clicked;
         _update_clicked = false;
         return clicked;
     }
@@ -423,17 +394,29 @@ void CheckUpdateWorker::_startCheckTask()
     if (_check_ctx) {
         _check_ctx->abort_requested.store(true);
     }
-    _check_ctx       = std::make_shared<CheckTaskContext>();
+
+    // Never overlap two check tasks: the previous one may still be blocked in
+    // esp_http_client_perform() after an abort/timeout.
+    if (g_check_task_active.load() && !wait_task_idle(g_check_task_active)) {
+        _step          = Step::CheckFailed;
+        _info.errorMsg = "Update check still busy, try again";
+        return;
+    }
+
+    _check_ctx        = std::make_shared<CheckTaskContext>();
     _check_started_at = GetHAL().millis();
 
     auto* ctx_holder = new std::shared_ptr<CheckTaskContext>(_check_ctx);
-    BaseType_t res   = xTaskCreate(
+    g_check_task_active.store(true);
+    BaseType_t res = xTaskCreate(
         [](void* arg) {
-            auto* holder = static_cast<std::shared_ptr<CheckTaskContext>*>(arg);
-            {
-                std::shared_ptr<CheckTaskContext> ctx = std::move(*holder);
-                delete holder;
+            auto* holder                          = static_cast<std::shared_ptr<CheckTaskContext>*>(arg);
+            std::shared_ptr<CheckTaskContext> ctx = std::move(*holder);
+            delete holder;
 
+            // do-while so every path falls through to the single task exit below;
+            // returning from a FreeRTOS task function is fatal.
+            do {
                 HttpRespBuf resp;
                 resp.abort_flag                 = &ctx->abort_requested;
                 esp_http_client_config_t config = {};
@@ -455,7 +438,7 @@ void CheckUpdateWorker::_startCheckTask()
                         ctx->info.errorMsg = "HTTP client init failed";
                         ctx->finished.store(true);
                     }
-                    return;
+                    break;
                 }
 
                 esp_http_client_set_header(client, "User-Agent", "M5StopWatch");
@@ -481,7 +464,7 @@ void CheckUpdateWorker::_startCheckTask()
 
                 if (ctx->abort_requested.load()) {
                     ctx->finished.store(true);
-                    return;
+                    break;
                 }
 
                 if (err != ESP_OK || status != 200 || resp.body.empty()) {
@@ -497,7 +480,7 @@ void CheckUpdateWorker::_startCheckTask()
                         ctx->info.errorMsg = err_buf;
                         ctx->finished.store(true);
                     }
-                    return;
+                    break;
                 }
 
                 // Parse response JSON
@@ -510,7 +493,7 @@ void CheckUpdateWorker::_startCheckTask()
                         ctx->info.errorMsg = "Failed to parse release info";
                         ctx->finished.store(true);
                     }
-                    return;
+                    break;
                 }
 
                 Version current_ver   = Version::parse(common::FirmwareVersion);
@@ -543,7 +526,8 @@ void CheckUpdateWorker::_startCheckTask()
                                 continue;
                             }
 
-                            if (strcmp(asset_name, "firmware-ota.bin") == 0 || strcmp(asset_name, "firmware.bin") == 0) {
+                            if (strcmp(asset_name, "firmware-ota.bin") == 0 ||
+                                strcmp(asset_name, "firmware.bin") == 0) {
                                 exact_url  = asset_url;
                                 exact_size = asset_size;
                                 break;
@@ -551,7 +535,8 @@ void CheckUpdateWorker::_startCheckTask()
 
                             size_t name_len = strlen(asset_name);
                             if (name_len > 4 && strcmp(asset_name + name_len - 4, ".bin") == 0 &&
-                                strcmp(asset_name, "bootloader.bin") != 0 && strcmp(asset_name, "partitions.bin") != 0 &&
+                                strcmp(asset_name, "bootloader.bin") != 0 &&
+                                strcmp(asset_name, "partitions.bin") != 0 &&
                                 strcmp(asset_name, "ota_data_initial.bin") != 0 &&
                                 strstr(asset_name, "factory") == nullptr && fallback_url.empty()) {
                                 fallback_url  = asset_url;
@@ -590,12 +575,15 @@ void CheckUpdateWorker::_startCheckTask()
                     }
                     ctx->finished.store(true);
                 }
-            }
+            } while (false);
+
+            g_check_task_active.store(false);
             vTaskDelete(NULL);
         },
         "check_update_task", 16 * 1024, ctx_holder, 5, nullptr);
 
     if (res != pdPASS) {
+        g_check_task_active.store(false);
         delete ctx_holder;
         _check_ctx.reset();
         _step          = Step::CheckFailed;
@@ -608,26 +596,38 @@ void CheckUpdateWorker::_startOtaTask()
     if (_ota_ctx) {
         _ota_ctx->abort_requested.store(true);
     }
+
+    // Never overlap two OTA downloads: they would race on /spiflash/update.bin
+    // (concurrent fopen/fwrite/remove) and leak TLS buffers.
+    if (g_ota_task_active.load() && !wait_task_idle(g_ota_task_active)) {
+        _step          = Step::UpdateFailed;
+        _info.errorMsg = "Download still busy, try again";
+        return;
+    }
+
     _ota_ctx                = std::make_shared<OtaTaskContext>();
     _ota_ctx->download_url  = _info.downloadUrl;
     _ota_ctx->expected_size = _info.fileSize;
     _ota_ctx->info          = _info;
 
     auto* ctx_holder = new std::shared_ptr<OtaTaskContext>(_ota_ctx);
-    BaseType_t res   = xTaskCreate(
+    g_ota_task_active.store(true);
+    BaseType_t res = xTaskCreate(
         [](void* arg) {
-            auto* holder = static_cast<std::shared_ptr<OtaTaskContext>*>(arg);
-            {
-                std::shared_ptr<OtaTaskContext> ctx = std::move(*holder);
-                delete holder;
+            auto* holder                        = static_cast<std::shared_ptr<OtaTaskContext>*>(arg);
+            std::shared_ptr<OtaTaskContext> ctx = std::move(*holder);
+            delete holder;
 
+            // do-while so every path falls through to the single task exit below;
+            // returning from a FreeRTOS task function is fatal.
+            do {
                 const std::string& url     = ctx->download_url;
                 const size_t expected_size = ctx->expected_size;
 
                 mclog::tagInfo(_tag, "Starting HTTPS OTA download to storage: {}", url);
 
                 constexpr const char* UPDATE_PATH = "/spiflash/update.bin";
-                FILE* f = fopen(UPDATE_PATH, "wb");
+                FILE* f                           = fopen(UPDATE_PATH, "wb");
                 if (!f) {
                     mclog::tagError(_tag, "Failed to open {} for writing: {}", UPDATE_PATH, strerror(errno));
                     {
@@ -636,7 +636,7 @@ void CheckUpdateWorker::_startOtaTask()
                         ctx->info.errorMsg = "Storage write error";
                         ctx->finished.store(true);
                     }
-                    return;
+                    break;
                 }
 
                 HttpRespBuf resp;
@@ -674,7 +674,7 @@ void CheckUpdateWorker::_startOtaTask()
                         ctx->info.errorMsg = "HTTP client error";
                         ctx->finished.store(true);
                     }
-                    return;
+                    break;
                 }
 
                 esp_err_t err = esp_http_client_perform(client);
@@ -687,7 +687,7 @@ void CheckUpdateWorker::_startOtaTask()
                     mclog::tagWarn(_tag, "OTA aborted by user");
                     remove(UPDATE_PATH);
                     ctx->finished.store(true);
-                    return;
+                    break;
                 }
 
                 size_t read_total = resp.received_bytes;
@@ -712,7 +712,7 @@ void CheckUpdateWorker::_startOtaTask()
                             ctx->info.errorMsg = "Invalid firmware file";
                             ctx->finished.store(true);
                         }
-                        return;
+                        break;
                     }
 
                     // Staged update successfully downloaded! Set boot partition to ota_1 (Recovery)
@@ -728,7 +728,7 @@ void CheckUpdateWorker::_startOtaTask()
                                 ctx->info.progress = 100;
                                 ctx->finished.store(true);
                             }
-                            return;
+                            break;
                         } else {
                             mclog::tagError(_tag, "Failed to set boot partition: {}", esp_err_to_name(set_boot_err));
                         }
@@ -756,12 +756,15 @@ void CheckUpdateWorker::_startOtaTask()
                     }
                     ctx->finished.store(true);
                 }
-            }
+            } while (false);
+
+            g_ota_task_active.store(false);
             vTaskDelete(NULL);
         },
         "ota_download_task", 16 * 1024, ctx_holder, 5, nullptr);
 
     if (res != pdPASS) {
+        g_ota_task_active.store(false);
         delete ctx_holder;
         _ota_ctx.reset();
         _step          = Step::UpdateFailed;
@@ -800,112 +803,112 @@ void CheckUpdateWorker::update()
     if (current_step != _last_rendered_step) {
         _last_rendered_step = current_step;
         switch (current_step) {
-        case Step::CheckingGithub:
-            _view->setInfo("Checking for updates...", "Connecting to GitHub...");
-            _view->showSingleButton("Cancel");
-            break;
-        case Step::WifiNotConnected:
-            _view->setInfo("Wi-Fi Not Connected", "Please connect to Wi-Fi\nin Settings first");
-            _view->showSingleButton("Back");
-            break;
-        case Step::UpToDate:
-            _view->setInfo("Your firmware is up to date!", fmt::format("Version: {}", common::FirmwareVersion));
-            _view->showSingleButton("OK");
-            break;
-        case Step::CheckFailed:
-            _view->setInfo("Check Failed", info.errorMsg);
-            _view->showSingleButton("Back");
-            break;
-        case Step::UpdateAvailable:
-            _view->setInfo("New Version Available!",
-                           fmt::format("{} ({})", info.latestVersion, format_bytes(info.fileSize)));
-            _view->showActionButtons("Later", "Update");
-            break;
-        case Step::Downloading:
-            _view->setInfo("Downloading Update...", "Please do not turn off watch");
-            _view->showProgressBar(true);
-            _view->hideAllButtons();
-            break;
-        case Step::UpdateSuccess:
-            _view->setInfo("Update Complete!", "Rebooting into new version...");
-            _view->setProgress(100, info.totalBytes, info.totalBytes);
-            _view->hideAllButtons();
-            if (_reboot_at == 0) {
-                _reboot_at = GetHAL().millis() + 2000;
-            }
-            break;
-        case Step::UpdateFailed:
-            _view->setInfo("Update Failed", info.errorMsg);
-            _view->showProgressBar(false);
-            _view->showSingleButton("Back");
-            break;
-        default:
-            break;
+            case Step::CheckingGithub:
+                _view->setInfo("Checking for updates...", "Connecting to GitHub...");
+                _view->showSingleButton("Cancel");
+                break;
+            case Step::WifiNotConnected:
+                _view->setInfo("Wi-Fi Not Connected", "Please connect to Wi-Fi\nin Settings first");
+                _view->showSingleButton("Back");
+                break;
+            case Step::UpToDate:
+                _view->setInfo("Your firmware is up to date!", fmt::format("Version: {}", common::FirmwareVersion));
+                _view->showSingleButton("OK");
+                break;
+            case Step::CheckFailed:
+                _view->setInfo("Check Failed", info.errorMsg);
+                _view->showSingleButton("Back");
+                break;
+            case Step::UpdateAvailable:
+                _view->setInfo("New Version Available!",
+                               fmt::format("{} ({})", info.latestVersion, format_bytes(info.fileSize)));
+                _view->showActionButtons("Later", "Update");
+                break;
+            case Step::Downloading:
+                _view->setInfo("Downloading Update...", "Please do not turn off watch");
+                _view->showProgressBar(true);
+                _view->hideAllButtons();
+                break;
+            case Step::UpdateSuccess:
+                _view->setInfo("Update Complete!", "Rebooting into new version...");
+                _view->setProgress(100, info.totalBytes, info.totalBytes);
+                _view->hideAllButtons();
+                if (_reboot_at == 0) {
+                    _reboot_at = GetHAL().millis() + 2000;
+                }
+                break;
+            case Step::UpdateFailed:
+                _view->setInfo("Update Failed", info.errorMsg);
+                _view->showProgressBar(false);
+                _view->showSingleButton("Back");
+                break;
+            default:
+                break;
         }
     }
 
     switch (current_step) {
-    case Step::CheckingWifi: {
-        auto wifiStatus = GetHAL().getWifiStatus();
-        if (wifiStatus.connected && !wifiStatus.ipAddress.empty()) {
-            _step = Step::CheckingGithub;
-            _startCheckTask();
-        } else {
-            _step = Step::WifiNotConnected;
+        case Step::CheckingWifi: {
+            auto wifiStatus = GetHAL().getWifiStatus();
+            if (wifiStatus.connected && !wifiStatus.ipAddress.empty()) {
+                _step = Step::CheckingGithub;
+                _startCheckTask();
+            } else {
+                _step = Step::WifiNotConnected;
+            }
+            break;
         }
-        break;
-    }
 
-    case Step::CheckingGithub: {
-        if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
-            _stopTask();
-            _is_done = true;
-            return;
+        case Step::CheckingGithub: {
+            if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
+                _stopTask();
+                _is_done = true;
+                return;
+            }
+            break;
         }
-        break;
-    }
 
-    case Step::WifiNotConnected:
-    case Step::CheckFailed:
-    case Step::UpToDate: {
-        if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
-            _is_done = true;
+        case Step::WifiNotConnected:
+        case Step::CheckFailed:
+        case Step::UpToDate: {
+            if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
+                _is_done = true;
+            }
+            break;
         }
-        break;
-    }
 
-    case Step::UpdateAvailable: {
-        if (_view->consumeLaterClicked() || _view->consumeCenterClicked() || GetHAL().btnA.wasClicked()) {
-            _is_done = true;
-        } else if (_view->consumeUpdateClicked() || GetHAL().btnB.wasClicked()) {
-            _step = Step::Downloading;
-            _startOtaTask();
+        case Step::UpdateAvailable: {
+            if (_view->consumeLaterClicked() || _view->consumeCenterClicked() || GetHAL().btnA.wasClicked()) {
+                _is_done = true;
+            } else if (_view->consumeUpdateClicked() || GetHAL().btnB.wasClicked()) {
+                _step = Step::Downloading;
+                _startOtaTask();
+            }
+            break;
         }
-        break;
-    }
 
-    case Step::Downloading: {
-        GetHAL().resetActivityTimer();
-        _view->setProgress(info.progress, info.bytesReceived, info.totalBytes);
-        break;
-    }
-
-    case Step::UpdateSuccess: {
-        if (_reboot_at > 0 && GetHAL().millis() >= _reboot_at) {
-            mclog::tagInfo(_tag, "Rebooting system...");
-            esp_restart();
+        case Step::Downloading: {
+            GetHAL().resetActivityTimer();
+            _view->setProgress(info.progress, info.bytesReceived, info.totalBytes);
+            break;
         }
-        break;
-    }
 
-    case Step::UpdateFailed: {
-        if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
-            _is_done = true;
+        case Step::UpdateSuccess: {
+            if (_reboot_at > 0 && GetHAL().millis() >= _reboot_at) {
+                mclog::tagInfo(_tag, "Rebooting system...");
+                esp_restart();
+            }
+            break;
         }
-        break;
-    }
 
-    default:
-        break;
+        case Step::UpdateFailed: {
+            if (_view->consumeCenterClicked() || GetHAL().btnA.wasClicked() || GetHAL().btnB.wasClicked()) {
+                _is_done = true;
+            }
+            break;
+        }
+
+        default:
+            break;
     }
 }

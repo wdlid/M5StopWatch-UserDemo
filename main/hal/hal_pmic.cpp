@@ -21,7 +21,10 @@
 
 static const std::string_view _tag = "HAL-PMIC";
 static std::unique_ptr<M5PM1> _pm1;
+// Owned by powerOff(): a power-off request must never be blocked by deep-sleep entry.
 static std::atomic<bool> _shutting_down{false};
+// Owned by enterDeepSleepStandby(): guards the (non-returning) sleep-entry sequence.
+static std::atomic<bool> _sleep_entry_active{false};
 
 namespace {
 
@@ -118,7 +121,7 @@ void bat_reading_task(void* param)
     mclog::tagInfo(_tag, "start bat reading task");
 
     while (true) {
-        if (_pm1 && !_shutting_down.load() && !GetHAL().isScreenSleeping()) {
+        if (_pm1 && !_shutting_down.load() && !_sleep_entry_active.load() && !GetHAL().isScreenSleeping()) {
             uint16_t battery_mv = 0;
             if (_pm1->readVbat(&battery_mv) == M5PM1_OK) {
                 update_bat_level_from_mv(battery_mv);
@@ -550,7 +553,8 @@ void Hal::runSilentEyeCareWake()
 
 void Hal::enterDeepSleepStandby()
 {
-    if (_shutting_down.exchange(true)) {
+    // Never enter standby while a power-off is in progress or requested.
+    if (_shutting_down.load() || isPowerOffRequested() || _sleep_entry_active.exchange(true)) {
         return;
     }
 
@@ -578,7 +582,7 @@ void Hal::enterDeepSleepStandby()
     if (timer_wake_sec != 0 && timer_wake_sec < _min_deep_sleep_sec) {
         mclog::tagInfo(_tag, "skip deep sleep, next timer wake in {}s (alarm={}s eye={}s)", timer_wake_sec,
                        alarm_wake_sec, eye_wake_sec);
-        _shutting_down.store(false);
+        _sleep_entry_active.store(false);
         return;
     }
 
@@ -602,8 +606,14 @@ void Hal::enterDeepSleepStandby()
     ioe_power_off();
 
     // Wait for buttons released so ext1 does not bounce awake immediately.
+    // A power-off request supersedes standby: bail out and let powerOff() run.
     while (!gpio_get_level(GPIO_NUM_0) || !gpio_get_level(GPIO_NUM_1) || !gpio_get_level(GPIO_NUM_2) ||
            pmic_get_pwr_btn_state()) {
+        if (isPowerOffRequested()) {
+            mclog::tagInfo(_tag, "power off requested during standby entry, defer to powerOff()");
+            _sleep_entry_active.store(false);
+            return;
+        }
         vTaskDelay(pdMS_TO_TICKS(50));
     }
     pmic_clear_standby_irq();

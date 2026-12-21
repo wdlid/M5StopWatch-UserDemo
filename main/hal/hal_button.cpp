@@ -90,15 +90,15 @@ void Hal::pwr_button_tick()
             shutdown_triggered = false;
         }
 
-        // Double click: Sleep screen / 熄屏
-        bool double_clicked = (btnPwr.wasClicked() && btnPwr.getClickCount() >= 2) ||
-                              btnPwr.wasDoubleClicked() ||
-                              pmic_get_double_click_flag();
+        // Drain latched PMIC button IRQ flags every tick so they cannot leak into
+        // the standby path (the hardware double-click flag is no longer a sleep trigger).
+        pmic_get_double_click_flag();
 
-        if (double_clicked) {
+        // Single click: Sleep screen / 熄屏
+        if (btnPwr.wasClicked()) {
             btnPwr.clearClickCount();
             if (!isScreenSleeping() && (now - getLastWakeTime() > 800)) {
-                mclog::tagInfo(_tag, "power/boot button double clicked: sleep screen");
+                mclog::tagInfo(_tag, "power/boot button single clicked: sleep screen");
                 if (config.sfxEnabled) {
                     audio::play_tone(1500, 0.04);
                 }

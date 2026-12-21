@@ -68,6 +68,8 @@ void AlarmClock::update()
     }
     _last_update_ms = now_ms;
 
+    syncFromStorageIfChanged();
+
     std::time_t now     = std::time(nullptr);
     std::tm* local_time = std::localtime(&now);
     if (local_time == nullptr) {
@@ -236,4 +238,29 @@ bool AlarmClock::persist()
         mclog::tagError(_tag, "persist storage failed, count: {}", snapshot.count);
     }
     return ok;
+}
+
+void AlarmClock::syncFromStorageIfChanged()
+{
+    AlarmStorageSnapshot snapshot;
+    if (!GetHAL().loadAlarmStorage(snapshot)) {
+        return;
+    }
+
+    const auto current = exportStorage();
+    if (current.count != snapshot.count) {
+        mclog::tagInfo(_tag, "alarm storage changed externally ({} -> {}), reloading", current.count, snapshot.count);
+        importStorage(snapshot, false);
+        return;
+    }
+
+    for (std::size_t i = 0; i < snapshot.count; ++i) {
+        if (current.alarms[i].hour != snapshot.alarms[i].hour ||
+            current.alarms[i].minute != snapshot.alarms[i].minute ||
+            current.alarms[i].enabled != snapshot.alarms[i].enabled) {
+            mclog::tagInfo(_tag, "alarm storage changed externally at index {}, reloading", i);
+            importStorage(snapshot, false);
+            return;
+        }
+    }
 }
