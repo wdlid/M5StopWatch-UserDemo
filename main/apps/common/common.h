@@ -8,6 +8,6 @@
 
 namespace common {
 
-inline constexpr std::string_view FirmwareVersion = "V0.41";
+inline constexpr std::string_view FirmwareVersion = "V0.42";
 
 }
