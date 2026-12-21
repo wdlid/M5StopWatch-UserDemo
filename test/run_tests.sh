@@ -17,13 +17,25 @@ fi
 ROOT="$(pwd)"
 OUT="${TMPDIR:-/tmp}/m5stopwatch_unit_tests"
 
+# fmt comes from the mooncake_log component, which is gitignored and only
+# fetched by pio's pre-build script. On a fresh clone (e.g. CI running tests
+# before the build) it does not exist yet, so fetch just that component.
+LOG_SRC="components/mooncake_log/src"
+if [ ! -f "$LOG_SRC/fmt/format.h" ]; then
+    read -r LOG_URL LOG_REF < <(python3 -c "import json; r = next(x for x in json.load(open('repos.json')) if x['path'] == 'components/mooncake_log'); print(r['url'], r['branch'])")
+    LOG_TMP="$(mktemp -d)"
+    trap 'rm -rf "$LOG_TMP"' EXIT
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$LOG_REF" "$LOG_URL" "$LOG_TMP/mooncake_log"
+    LOG_SRC="$LOG_TMP/mooncake_log/src"
+fi
+
 # test/stubs must come first so <hal/hal.h> and <mooncake_log.h> resolve to the
 # host stubs; real headers under main/ provide the units under test.
 "$CXX" -std=c++17 -Wall -Wextra -Werror \
     -DFMT_HEADER_ONLY \
     -I test/stubs \
     -I main \
-    -I components/mooncake_log/src \
+    -I "$LOG_SRC" \
     -I main/apps/app_stopwatch \
     test/test_main.cpp \
     main/apps/app_stopwatch/model/stopwatch.cpp \
